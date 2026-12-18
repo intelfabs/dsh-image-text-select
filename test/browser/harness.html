@@ -3,20 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>dsh-image-text-select browser harness</title>
+  <title>dsh-image-text-select stock-viewer harness</title>
   <style>
-    html, body { margin: 0; padding: 0; background: #e8ecf2; color: #1f2329; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
-    body { min-height: 100dvh; display: flex; justify-content: center; align-items: stretch; }
-    #app { width: min(760px, 100vw); height: 100dvh; max-height: 900px; min-height: 0; display: flex; flex-direction: column; background: #fff; box-shadow: 0 8px 36px rgba(20, 32, 52, .16); overflow: hidden; }
-    .harness-message { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 14px; color: #546174; }
-    .harness-message.error { color: #b42318; white-space: pre-wrap; }
-    @media (max-width: 500px) { #app { width: 100vw; max-height: none; height: 100dvh; box-shadow: none; } body { background: #fff; } }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #f4f5f7; color: #1f2329; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+    body { display: flex; min-height: 100dvh; overflow: hidden; }
+    #chat { flex: 1 1 auto; min-width: 0; background: #fbfbfa; display: flex; align-items: center; justify-content: center; color: #8b8f98; font-size: 13px; }
+    #sidebar { width: 575.43px; max-width: 100vw; height: 100dvh; flex: none; display: flex; flex-direction: column; background: #f6f6f4; border-left: 1px solid #e3e4e6; min-height: 0; }
+    #sideHeader { height: 76px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #e3e4e6; background: #fff; font-size: 12px; }
+    #sideHeader .tab { padding: 5px 10px; border-radius: 7px; background: #f1f2f4; }
+    #sideHeader .tab.active { background: #e9efff; color: #2457d6; font-weight: 600; }
+    #viewerHost { position: relative; flex: 1 1 auto; min-height: 0; background: #f6f6f4; overflow: hidden; }
+    @media (max-width: 700px) { #chat { display: none; } #sidebar { width: 100vw; } }
+
+    /* Replica of the stock ImageBody / zoom module facts captured from DSH. */
+    .zoomFrame { position: relative; height: 100%; min-height: 0; overflow: hidden; }
+    .scrollport { height: 100%; overflow: auto; }
+    .stockFrame { display: flex; box-sizing: border-box; width: 100%; min-width: 100%; height: max-content; min-height: 100%; padding: 12px; font-family: var(--dsw-font, sans-serif); white-space: normal; }
+    .stockFrame:has(.stockLoading) { height: 100%; }
+    .surface { display: block; flex: none; max-width: none; margin: auto; }
+    .surface[hidden] { display: none; }
+    .image { display: block; width: 100%; max-width: none; height: auto; max-height: none; border-radius: var(--dsw-radius-md, 12px); user-select: none; }
+    .image[data-pan="available"] { cursor: grab; }
+    .image[data-pan="active"] { cursor: grabbing; }
+    .stockStatus { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 100%; margin: 0; padding: 10px; color: #6b7280; font-size: 13px; line-height: 1.5; }
+    .zoomFrame[data-document-zoom-mode="fit-width"] .surface { width: min(var(--document-zoom-width), 100%); }
+    .zoomFrame[data-document-zoom-mode="fixed"] .surface { width: calc(var(--document-zoom-width) * var(--document-zoom)); }
+    .revealZone { position: absolute; inset: auto 0 0; height: var(--document-zoom-reveal-height, 72px); pointer-events: none; }
+    .zoomControls { position: absolute; z-index: 2; inset-inline-start: 50%; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 4px 6px; border: .5px solid #d5d7dc; border-radius: 10px; color: #1f2329; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .1), 0 2px 5px rgba(0, 0, 0, .035); font-size: 12px; line-height: 18px; opacity: 0; pointer-events: none; transform: translate(-50%, 16px) scale(.98); transition: opacity 160ms ease-in, transform 160ms cubic-bezier(.4, 0, 1, 1); }
+    .zoomControls.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0) scale(1); }
+    .zoomControls button { appearance: none; border: 0; height: 28px; background: transparent; color: inherit; border-radius: 6px; cursor: pointer; font: inherit; display: inline-flex; align-items: center; justify-content: center; }
+    .zoomControls button:hover:not(:disabled) { background: #f0f1f3; }
+    .zoomControls button:disabled { opacity: .42; cursor: default; }
+    .zoomControls .zoomOut, .zoomControls .zoomIn { width: 28px; padding: 0; }
+    .zoomControls .percent { min-width: 58px; padding: 0 6px; gap: 2px; font-variant-numeric: tabular-nums; }
+    .zoomMenu { position: fixed; z-index: 2147483500; min-width: 112px; padding: 4px; border: .5px solid #d5d7dc; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); display: flex; flex-direction: column; gap: 2px; }
+    .zoomMenu button, .stockMenu button { appearance: none; border: 0; background: transparent; color: #1f2329; text-align: left; font: inherit; font-size: 12px; line-height: 1.2; padding: 8px 10px; border-radius: 6px; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .zoomMenu button:hover, .stockMenu button:hover { background: #f0f1f3; }
+    .stockMenu { position: fixed; z-index: 2147483600; min-width: 190px; padding: 6px; border: .5px solid #d5d7dc; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); display: flex; flex-direction: column; gap: 2px; }
+    .stockMenu .sep { height: 1px; background: #eceef1; margin: 4px 6px; }
   </style>
 </head>
 <body>
-  <main id="app"><div class="harness-message">Loading harness…</div></main>
-  <script src="/react.development.js"></script>
-  <script src="/react-dom.development.js"></script>
+  <main id="chat">Stock right-sidebar viewer harness</main>
+  <aside id="sidebar" aria-label="Right sidebar">
+    <div id="sideHeader"><span class="tab">Files</span><span class="tab active" id="tabName">Image</span><span id="headerViewer">Image</span></div>
+    <div id="viewerHost"></div>
+  </aside>
   <script>
     window.__ModuleLoader__ = { load(registration) { window.__itsRegistration = registration; } };
   </script>
@@ -24,114 +57,471 @@
   <script>
     (function () {
       const params = new URLSearchParams(location.search);
-      let locale = params.get("lang") === "zh" ? "zh" : "en";
-      let dictionaries = {};
-      const fallback = {
-        loading: "Loading image…",
-        waiting: "Waiting for image bytes…",
-        failed: "This image could not be displayed.",
-        unsupported: "Unsupported image format.",
-        preview: "Image preview",
-        image: "Image",
-        imageAlt: "Image preview: {name}",
-        selectText: "Select text",
-        doneSelecting: "Done",
-        copyAll: "Copy all",
-        controls: "Image controls",
-        ocrControls: "OCR controls",
-        ocrOverlay: "Selectable OCR text",
-        zoomIn: "Zoom in", zoomOut: "Zoom out", zoomValue: "Zoom {percent}%", actualSize: "Actual size",
-        fit: "Fit", fitWidth: "Fit width", rotate: "Rotate", fullscreen: "Full screen", exitFullscreen: "Exit full screen",
-        hint: "",
-      };
-      const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, key) =>
-        values && Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : whole);
-      const t = (key, values) => fill(dictionaries[locale]?.[key] ?? dictionaries.en?.[key] ?? fallback[key] ?? key, values);
-
+      const harness = {};
+      window.__harness = harness;
       if (params.get("assetBase")) {
         globalThis.__DSH_IMAGE_TEXT_SELECT_ASSET_BASE__ = new URL(params.get("assetBase"), location.href).href;
       }
       if (params.get("debug") === "1") globalThis.__DSH_IMAGE_TEXT_SELECT_DEBUG__ = true;
+      const host = document.getElementById("viewerHost");
+      let current = null;
+      let zoomMenu = null;
+      let stockMenu = null;
+      let menuPoint = { x: 0, y: 0 };
+      harness.stockCopyLog = [];
+      harness.stockSaveLog = [];
 
-      const registration = window.__itsRegistration;
-      if (!registration || registration.id !== "dsh-image-text-select") {
-        document.getElementById("app").innerHTML = '<div class="harness-message error">Plugin registration missing.</div>';
-        return;
+      function closeZoomMenu() {
+        zoomMenu?.remove();
+        zoomMenu = null;
+        if (current?.percentButton) current.percentButton.setAttribute("aria-expanded", "false");
       }
-      const plugin = registration.factory((name) => {
-        if (name === "react") return window.React;
-        throw new Error("Unexpected platform module: " + name);
-      });
-      let slot = null;
-      const previews = [];
-      const ctx = {
-        locale: {
-          bind: () => t,
-          register(namespace, next) { dictionaries = next; return () => {}; },
-        },
-        documentPreviews: {
-          register(definition) { previews.push(definition); return () => {}; },
-        },
-        slots: {
-          inject(name, factory) { return factory(); },
-          register(options, component) { slot = { options, component }; return () => {}; },
-        },
-        effect(factory) { return factory(); },
+      function closeStockMenu() {
+        stockMenu?.remove();
+        stockMenu = null;
+      }
+      document.addEventListener("pointerdown", (event) => {
+        if (zoomMenu && !zoomMenu.contains(event.target) && event.target !== current?.percentButton) closeZoomMenu();
+        if (stockMenu && !stockMenu.contains(event.target) && event.target !== current?.img) closeStockMenu();
+      }, true);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") { closeZoomMenu(); closeStockMenu(); }
+      }, true);
+
+      function stockClickAction(action) {
+        const viewer = current;
+        if (!viewer) return;
+        closeStockMenu();
+        if (action === "copy") {
+          harness.stockCopyLog.push({
+            name: viewer.name,
+            sourceUrl: viewer.url,
+            originalType: viewer.blob.type,
+            originalBytes: viewer.blob.size,
+            targetIsImage: viewer.img === current.img && viewer.img.matches("[data-image-preview] img"),
+          });
+          void (async () => {
+            const original = viewer.blob;
+            let png;
+            if (original.type === "image/png") png = original;
+            else {
+              const objectUrl = URL.createObjectURL(original);
+              const image = new Image();
+              image.src = objectUrl;
+              await image.decode().catch((error) => { URL.revokeObjectURL(objectUrl); throw error; });
+              try {
+                const canvas = document.createElement("canvas");
+                canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+                const context = canvas.getContext("2d");
+                context.drawImage(image, 0, 0);
+                png = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("conversion failed")), "image/png"));
+              } finally { URL.revokeObjectURL(objectUrl); }
+            }
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+            harness.lastCopyStatus = "written";
+          })().catch((error) => { harness.lastCopyStatus = String(error); });
+        } else if (action === "download" || action === "save-as") {
+          const url = URL.createObjectURL(viewer.blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = action === "save-as" ? "copy-of-" + viewer.name : viewer.name;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          harness.stockSaveLog.push({ action, name: viewer.name, bytes: viewer.blob.size, type: viewer.blob.type });
+        }
+      }
+
+      function showStockMenu(viewer, x, y) {
+        closeStockMenu();
+        const menu = document.createElement("div");
+        menu.className = "stockMenu";
+        menu.setAttribute("role", "menu");
+        menu.setAttribute("aria-label", "Image actions");
+        menu.style.left = x + "px";
+        menu.style.top = y + "px";
+        const actions = [
+          ["copy", "Copy image"],
+          ["download", "Download"],
+          ["save-as", "Save as..."],
+          ["reveal", "Show in folder"],
+        ];
+        actions.forEach(([action, label], index) => {
+          if (index === 2) {
+            const sep = document.createElement("div");
+            sep.className = "sep";
+            menu.appendChild(sep);
+          }
+          const button = document.createElement("button");
+          button.type = "button";
+          button.setAttribute("role", "menuitem");
+          button.dataset.stockAction = action;
+          button.textContent = label;
+          button.addEventListener("click", () => stockClickAction(action));
+          menu.appendChild(button);
+        });
+        document.body.appendChild(menu);
+        stockMenu = menu;
+        harness.lastMenu = {
+          targetIsImage: menuPoint.target === viewer.img,
+          x, y,
+          labels: actions.map(([, label]) => label),
+        };
+      }
+
+      function openZoomMenu(viewer) {
+        if (zoomMenu) { closeZoomMenu(); return; }
+        menuPoint = { x: viewer.section.getBoundingClientRect().left, y: viewer.section.getBoundingClientRect().top };
+        const rect = viewer.percentButton.getBoundingClientRect();
+        const menu = document.createElement("div");
+        menu.className = "zoomMenu";
+        menu.setAttribute("role", "menu");
+        menu.style.left = rect.left + "px";
+        menu.style.top = Math.max(8, rect.top - 218) + "px";
+        const entries = [
+          ["fit", "Fit width"],
+          ["0.25", "25%"],
+          ["0.5", "50%"],
+          ["1", "100%"],
+          ["1.5", "150%"],
+          ["2", "200%"],
+        ];
+        for (const [id, label] of entries) {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.setAttribute("role", "menuitem");
+          item.dataset.zoomChoice = id;
+          item.textContent = label;
+          item.addEventListener("click", () => {
+            closeZoomMenu();
+            if (id === "fit") viewer.setFitWidth();
+            else viewer.setFixedZoom(Number(id));
+          });
+          menu.appendChild(item);
+        }
+        document.body.appendChild(menu);
+        zoomMenu = menu;
+        viewer.percentButton.setAttribute("aria-expanded", "true");
+      }
+
+      function createViewer(name, blob) {
+        const url = URL.createObjectURL(blob);
+        const section = document.createElement("section");
+        section.className = "zoomFrame";
+        section.setAttribute("data-document-zoom-frame", "true");
+        section.dataset.documentZoomMode = "fit-width";
+        section.style.setProperty("--document-zoom", "1");
+        section.style.setProperty("--document-zoom-reveal-height", "72px");
+        const scrollport = document.createElement("div");
+        scrollport.className = "scrollport";
+        scrollport.setAttribute("data-document-zoom-scrollport", "true");
+        const frame = document.createElement("div");
+        frame.className = "stockFrame";
+        frame.setAttribute("data-image-preview", "true");
+        const status = document.createElement("p");
+        status.className = "stockStatus stockLoading";
+        status.textContent = "Loading image...";
+        const surface = document.createElement("div");
+        surface.className = "surface";
+        surface.setAttribute("data-document-zoom-surface", "true");
+        surface.style.setProperty("--document-zoom-width", "0px");
+        surface.hidden = true;
+        const img = document.createElement("img");
+        img.className = "image";
+        img.alt = "Image preview: " + name;
+        img.decoding = "async";
+        img.tabIndex = 0;
+        img.draggable = true;
+        img.setAttribute("data-pan", "none");
+        surface.appendChild(img);
+        frame.appendChild(status);
+        frame.appendChild(surface);
+        scrollport.appendChild(frame);
+        const reveal = document.createElement("div");
+        reveal.className = "revealZone";
+        reveal.setAttribute("aria-hidden", "true");
+        const controls = document.createElement("div");
+        controls.className = "zoomControls";
+        controls.setAttribute("role", "toolbar");
+        controls.setAttribute("aria-label", "Image zoom and full screen");
+        controls.setAttribute("data-document-zoom-controls", "true");
+        const outWrap = document.createElement("span");
+        const out = document.createElement("button");
+        out.type = "button"; out.className = "zoomOut"; out.setAttribute("aria-label", "Zoom out"); out.textContent = "−";
+        outWrap.appendChild(out);
+        const menuWrap = document.createElement("span");
+        const percentButton = document.createElement("button");
+        percentButton.type = "button"; percentButton.className = "percent"; percentButton.setAttribute("aria-label", "Choose zoom"); percentButton.setAttribute("aria-expanded", "false"); percentButton.textContent = "100%";
+        menuWrap.appendChild(percentButton);
+        const inWrap = document.createElement("span");
+        const into = document.createElement("button");
+        into.type = "button"; into.className = "zoomIn"; into.setAttribute("aria-label", "Zoom in"); into.textContent = "+";
+        inWrap.appendChild(into);
+        controls.append(outWrap, menuWrap, inWrap);
+        section.append(scrollport, reveal, controls);
+        host.replaceChildren(section);
+
+        const viewer = {
+          name, blob, url, section, scrollport, frame, surface, img, controls, percentButton,
+          mode: "fit-width", zoom: 1, naturalWidth: 0, naturalHeight: 0, cleanup: null,
+        };
+        current = viewer;
+        document.getElementById("tabName").textContent = name;
+
+        function displayZoom() {
+          if (viewer.mode === "fit-width" && viewer.naturalWidth > 0) {
+            return Math.min(1, Math.max(1, viewer.scrollport.clientWidth - 24) / viewer.naturalWidth);
+          }
+          return viewer.zoom;
+        }
+        function updateControls() {
+          const z = displayZoom();
+          viewer.percentButton.firstChild ? viewer.percentButton.firstChild.textContent = Math.round(z * 100) + "%" : viewer.percentButton.textContent = Math.round(z * 100) + "%";
+          out.disabled = z <= 0.25;
+          into.disabled = z >= 4;
+          if (!viewer.percentButton.firstChild) {
+            // Keep a stable text node so updates do not invalidate the button.
+            viewer.percentButton.textContent = "";
+            viewer.percentButton.appendChild(document.createTextNode(Math.round(z * 100) + "%"));
+          }
+        }
+        function setFitWidth() {
+          viewer.mode = "fit-width";
+          section.dataset.documentZoomMode = "fit-width";
+          section.style.setProperty("--document-zoom", String(displayZoom()));
+          updateControls();
+        }
+        function setFixedZoom(next, clientX, clientY) {
+          const clamped = Math.min(4, Math.max(0.25, next));
+          const previous = displayZoom();
+          viewer.mode = "fixed";
+          viewer.zoom = clamped;
+          section.dataset.documentZoomMode = "fixed";
+          section.style.setProperty("--document-zoom", String(clamped));
+          if (previous > 0) {
+            if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+              const rect = scrollport.getBoundingClientRect();
+              const x = clientX - rect.left;
+              const y = clientY - rect.top;
+              scrollport.scrollLeft = (scrollport.scrollLeft + x) * (clamped / previous) - x;
+              scrollport.scrollTop = (scrollport.scrollTop + y) * (clamped / previous) - y;
+            } else {
+              const cx = scrollport.clientWidth / 2;
+              const cy = scrollport.clientHeight / 2;
+              scrollport.scrollLeft = (scrollport.scrollLeft + cx) * (clamped / previous) - cx;
+              scrollport.scrollTop = (scrollport.scrollTop + cy) * (clamped / previous) - cy;
+            }
+          }
+          updateControls();
+        }
+        viewer.setFitWidth = setFitWidth;
+        viewer.setFixedZoom = setFixedZoom;
+        viewer.displayZoom = displayZoom;
+
+        out.addEventListener("click", () => {
+          const currentZoom = displayZoom();
+          const step = Math.ceil((currentZoom - 1e-9) / 0.25) - 1;
+          setFixedZoom(step * 0.25);
+        });
+        into.addEventListener("click", () => {
+          const currentZoom = displayZoom();
+          const step = Math.floor((currentZoom + 1e-9) / 0.25) + 1;
+          setFixedZoom(step * 0.25);
+        });
+        percentButton.addEventListener("click", () => openZoomMenu(viewer));
+
+        let hideTimer = 0;
+        let overControls = false;
+        function showControls() {
+          clearTimeout(hideTimer);
+          controls.classList.add("visible");
+        }
+        function scheduleHide() {
+          clearTimeout(hideTimer);
+          if (overControls || zoomMenu) return;
+          hideTimer = setTimeout(() => controls.classList.remove("visible"), 420);
+        }
+        controls.addEventListener("pointerenter", () => { overControls = true; showControls(); });
+        controls.addEventListener("pointerleave", () => { overControls = false; scheduleHide(); });
+        section.addEventListener("pointermove", (event) => {
+          if (event.pointerType !== "mouse") return;
+          if (event.clientY >= section.getBoundingClientRect().bottom - 72) showControls();
+          else scheduleHide();
+        });
+        section.addEventListener("pointerleave", scheduleHide);
+
+        scrollport.addEventListener("wheel", (event) => {
+          if (!event.ctrlKey) return;
+          event.preventDefault();
+          showControls();
+          const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scrollport.clientHeight : 1;
+          const delta = Math.max(-40, Math.min(40, event.deltaY * unit));
+          setFixedZoom(displayZoom() * Math.exp(-delta * 0.01), event.clientX, event.clientY);
+        }, { passive: false });
+
+        img.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          menuPoint = { x: event.clientX, y: event.clientY, target: event.target };
+          showStockMenu(viewer, event.clientX, event.clientY);
+        });
+
+        let pan = null;
+        function overflowing() {
+          return scrollport.scrollWidth > scrollport.clientWidth || scrollport.scrollHeight > scrollport.clientHeight;
+        }
+        function measurePan() {
+          if (pan?.active) return;
+          const panning = overflowing();
+          img.dataset.pan = panning ? "available" : "none";
+          img.draggable = !panning;
+        }
+        function finishPan() {
+          if (pan && img.hasPointerCapture?.(pan.id)) img.releasePointerCapture(pan.id);
+          pan = null;
+          measurePan();
+        }
+        img.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0 || event.pointerType !== "mouse") return;
+          measurePan();
+          const panning = overflowing();
+          pan = { id: event.pointerId, x: event.clientX, y: event.clientY, active: panning };
+          if (!panning) return;
+          event.preventDefault();
+          img.dataset.pan = "active";
+          img.setPointerCapture?.(event.pointerId);
+        });
+        img.addEventListener("pointermove", (event) => {
+          if (!pan?.active || event.pointerId !== pan.id) return;
+          if (event.buttons !== 1) { finishPan(); return; }
+          event.preventDefault();
+          scrollport.scrollLeft += pan.x - event.clientX;
+          scrollport.scrollTop += pan.y - event.clientY;
+          pan.x = event.clientX;
+          pan.y = event.clientY;
+        });
+        img.addEventListener("pointerup", (event) => { if (event.pointerId === pan?.id) finishPan(); });
+        img.addEventListener("pointercancel", (event) => { if (event.pointerId === pan?.id) finishPan(); });
+        img.addEventListener("lostpointercapture", finishPan);
+        img.addEventListener("dragstart", (event) => { if (pan?.active || overflowing()) event.preventDefault(); });
+
+        const resizeObserver = new ResizeObserver(() => {
+          measurePan();
+          if (viewer.mode === "fit-width") {
+            section.style.setProperty("--document-zoom", String(displayZoom()));
+            updateControls();
+          }
+        });
+        resizeObserver.observe(img);
+        resizeObserver.observe(scrollport);
+        section.style.setProperty("--document-zoom", String(displayZoom()));
+        updateControls();
+
+        let loadResolve;
+        const loaded = new Promise((resolve) => { loadResolve = resolve; });
+        img.addEventListener("load", () => {
+          viewer.naturalWidth = img.naturalWidth;
+          viewer.naturalHeight = img.naturalHeight;
+          surface.style.setProperty("--document-zoom-width", img.naturalWidth + "px");
+          status.remove();
+          surface.hidden = false;
+          setFitWidth();
+          measurePan();
+          loadResolve(viewer);
+        }, { once: true });
+        img.addEventListener("error", () => {
+          status.textContent = "This image could not be displayed.";
+          status.className = "stockStatus";
+          surface.hidden = true;
+          loadResolve(viewer);
+        }, { once: true });
+        img.src = url;
+        viewer.ready = loaded;
+        viewer.cleanup = () => {
+          clearTimeout(hideTimer);
+          resizeObserver.disconnect();
+          closeZoomMenu();
+          closeStockMenu();
+          URL.revokeObjectURL(url);
+        };
+        return viewer;
+      }
+
+      harness.loadFixture = async function (name) {
+        const response = await fetch("/fixtures/" + encodeURIComponent(name), { cache: "no-store" });
+        if (!response.ok) throw new Error("Fixture fetch failed: " + response.status);
+        const blob = await response.blob();
+        if (current) current.cleanup?.();
+        closeStockMenu();
+        const viewer = createViewer(name, blob);
+        await viewer.ready;
+        return viewer;
       };
-      plugin.apply(ctx);
-      window.__harnessInfo = {
-        preview: previews[0]?.id,
-        extensions: previews[0]?.extensions,
-        slot: slot?.options?.name,
-        slotKey: slot?.options?.key,
-        locale,
+      harness.removeViewer = function () {
+        if (current) current.cleanup?.();
+        current = null;
+        host.replaceChildren();
+      };
+      harness.current = () => current;
+      harness.enablePlugin = function () {
+        if (harness.enhancer) return harness.enhancer;
+        const registration = window.__itsRegistration;
+        if (!registration || registration.id !== "dsh-image-text-select") throw new Error("Plugin registration missing");
+        const plugin = registration.factory((name) => { throw new Error("Unexpected platform module: " + name); });
+        let dispose = null;
+        plugin.apply({
+          effect(factory) { dispose = factory(); return dispose; },
+        });
+        harness.plugin = plugin;
+        harness.enhancer = { dispose: () => { if (typeof dispose === "function") dispose(); dispose = null; harness.enhancer = null; } };
+        return harness.enhancer;
+      };
+      harness.disablePlugin = function () {
+        harness.enhancer?.dispose();
+        harness.enhancer = null;
+      };
+      harness.snapshot = function () {
+        const viewer = current;
+        if (!viewer) return null;
+        const { img, frame, surface, section, controls } = viewer;
+        const rect = (element) => {
+          const b = element.getBoundingClientRect();
+          return [b.x, b.y, b.width, b.height];
+        };
+        const style = (element) => {
+          const cs = getComputedStyle(element);
+          return {
+            background: cs.backgroundColor,
+            backgroundImage: cs.backgroundImage,
+            padding: cs.padding,
+            borderRadius: cs.borderRadius,
+            display: cs.display,
+            position: cs.position,
+            width: cs.width,
+            height: cs.height,
+            maxWidth: cs.maxWidth,
+            maxHeight: cs.maxHeight,
+            transform: cs.transform,
+            opacity: cs.opacity,
+            cursor: cs.cursor,
+          };
+        };
+        return {
+          img: rect(img), frame: rect(frame), surface: rect(surface), section: rect(section), controls: rect(controls),
+          imgStyle: style(img), frameStyle: style(frame), surfaceStyle: style(surface), sectionStyle: style(section),
+          mode: section.dataset.documentZoomMode,
+          controlCount: controls.querySelectorAll("button").length,
+          topButtons: [...section.querySelectorAll(":scope > button")].length,
+          overlayCount: surface.querySelectorAll(":scope > [data-its-overlay]").length,
+          imgStillDirectChild: img.parentElement === surface,
+          surfaceDirectChildren: surface.children.length,
+        };
       };
 
       const initialName = params.get("fixture") || "demo_screenshot.png";
-      function Harness() {
-        const [entry, setEntry] = React.useState(null);
-        const [error, setError] = React.useState("");
-        const loadFixture = React.useCallback(async (name) => {
-          setError("");
-          try {
-            const response = await fetch("/fixtures/" + encodeURIComponent(name), { cache: "no-store" });
-            if (!response.ok) throw new Error("Fixture fetch failed: " + response.status);
-            const buffer = await response.arrayBuffer();
-            setEntry({ name, data: new Uint8Array(buffer), revision: (Date.now() + Math.random()) });
-          } catch (reason) {
-            setError(String(reason));
-          }
-        }, []);
-        const loadBytes = React.useCallback((name, bytes) => {
-          setError("");
-          const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-          setEntry({ name, data, revision: Date.now() + Math.random() });
-        }, []);
-        React.useEffect(() => { void loadFixture(initialName); }, [loadFixture]);
-        React.useEffect(() => {
-          window.__harness = {
-            loadFixture,
-            loadBytes,
-            getEntry: () => entry,
-            previews,
-            slot,
-            plugin,
-            locale,
-            t,
-          };
-        }, [entry, loadFixture, loadBytes]);
-        if (error) return React.createElement("div", { className: "harness-message error", role: "alert" }, error);
-        if (!entry) return React.createElement("div", { className: "harness-message" }, "Loading fixture…");
-        return React.createElement(slot.component, {
-          content: { kind: "bytes", data: entry.data },
-          resourceAddress: "dsh-resource://file/session/test/" + entry.name,
-          useResource: () => ({ value: { absolutePath: entry.name, bytes: entry.data.length } }),
-          t,
-        });
-      }
-
-      window.__reactRoot = ReactDOM.createRoot(document.getElementById("app"));
-      window.__reactRoot.render(React.createElement(Harness));
+      harness.initialReady = harness.loadFixture(initialName);
+      if (params.get("plugin") === "1") harness.initialReady.then(() => harness.enablePlugin());
     })();
   </script>
 </body>

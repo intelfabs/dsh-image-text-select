@@ -136,7 +136,7 @@ const clientBuild = await build({
 if (clientBuild.errors.length > 0) throw new Error(clientBuild.errors.map(String).join("\n"));
 const clientCode = clientBuild.outputFiles[0].text;
 const wrappedClient = [
-  `/* ${pkg.name} ${pkg.version} — forked MIT image viewer baseline; see THIRD_PARTY_NOTICES.md */`,
+  `/* ${pkg.name} ${pkg.version} — invisible OCR layer for the stock DSH image viewer; see THIRD_PARTY_NOTICES.md */`,
   "window.__ModuleLoader__.load({",
   '  id: "dsh-image-text-select",',
   "  factory: (require) => {",

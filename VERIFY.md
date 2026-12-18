@@ -1,139 +1,151 @@
-# Verification report — `dsh-image-text-select@0.1.0`
+# Verification · v0.3.0 stock viewer + invisible OCR
 
-Verified on **2026-12-18 (Asia/Hong_Kong)** against **DSH Desktop `0.3.0-rc.4`** and its built-in Web UI runtime. The plugin was installed, enabled, and exercised in an active `desktop` profile on a Windows test machine.
+Verified on **2026-12-18** against the installed **DSH Desktop 0.3.0-rc.4** with the desktop profile. No DSH core file or `app.asar` was modified; stock source was extracted read-only for behavioral comparison.
 
-> This public report intentionally omits machine-specific paths, process IDs, listener ports, profile backups, and the private verification screenshots. Those local-only artifacts are not included in the GitHub repository or npm package.
+This file records what was actually checked, including two defects found only in real Desktop and the fixes that were re-verified. Raw screenshots/DOM JSON/logs are retained only as untracked local verification artifacts; they are not part of the repository or npm package.
 
-## 1. Artifacts and environment
+## 1. Direct stock baseline vs v0.3.0
 
-| Item | Result |
-|---|---|
-| Plugin | `dsh-image-text-select@0.1.0`, MIT; external DSH host + client bundle, no core edits |
-| Runtime | DSH Desktop `0.3.0-rc.4`; packaged runtime Node `24.22.3` |
-| OS / system Node / npm | Windows, system Node `v24.14.0`, npm `11.9.0` |
-| E2E browser | Microsoft Edge `159.0.4402.55` (headless Playwright `playwright-core@1.66.1`) |
-| OCR engine | `tesseract.js@7.0.0`, `tesseract.js-core@7.0.0` (relaxed-SIMD, SIMD, scalar LSTM files bundled), `eng` + `chi_sim` `4.0.0_best_int` |
-| Built client | `lib/client.js`, 142,774 bytes, SHA-256 `5c606d05501b26959affd819a9c9ac09f3708178e44ab501c92ac21fe3a7c2ca`; only platform module required: `react` |
-| Runtime provenance | `assets/runtime-manifest.json`, `assets/build-info.json`, `THIRD_PARTY_NOTICES.md` |
-| Package shape | self-contained host/client bundles, six OCR runtime/model files, license/notices/docs; no tests, dev harness, `node_modules`, source, caches, or source maps |
-| Active profile | local `desktop` profile; package dependency pointed at the local release tarball and bundle list included `dsh-image-text-select` |
-| Pre-install backup | timestamped local backup outside `node_modules`; not published |
+Stock `ImageBody` was observed in real DSH by switching the old 0.2.0 viewer chooser to **Image**. Baseline screenshot: `evidence/stock-regression/01-stock-builtin-viewer.webp`; stock right-click menu baseline: `02-stock-context-menu.webp` (Copy image / Download / Save as... / Show in folder).
 
-`app.asar` and installed DSH packages were only read, never written, unpacked in place, or repacked.
+Measured stock DOM facts (CSS px in the live 1.75 DPR window):
 
-### Offline asset SHA-256 (also enforced by build copy check)
+| Property | Stock baseline | v0.3.0 final | Result |
+|---|---|---|---|
+| Stock `[data-image-preview]` count | 1 | 1 | same viewer |
+| Old `[data-its-viewer]` count | 1 (old plugin) | **0** | no replacement viewer |
+| Image rendered rect | `[716.0001, 347.0714, 551.4286, 243.0000]` | identical | fit-width geometry unchanged |
+| Stock frame rect | `[704.0000, 116.0000, 575.4286, 705.1429]` | identical | spacing/pane unchanged |
+| Image border radius / frame padding | `12px` / `12px` | `12px` / `12px` | same |
+| Frame background / background image | transparent / none | transparent / none | no stage/checkerboard/custom surface |
+| Stock zoom controls | `Zoom out`, `Choose zoom`, `Zoom in` only; hover-revealed | same 3; 0 extra top buttons | no OCR buttons/menus |
 
-| File | Bytes | SHA-256 |
-|---|---:|---|
-| `runtime/worker.min.js` | 111,307 | `576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d` |
-| `runtime/tesseract-core-relaxedsimd-lstm.wasm.js` | 3,905,767 | `861a536cf9ef8e63cb644d57bab39c388f37f7d6b6f60024b741c5f6b39a59b3` |
-| `runtime/tesseract-core-simd-lstm.wasm.js` | 3,899,472 | `c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38` |
-| `runtime/tesseract-core-lstm.wasm.js` | 3,896,484 | `eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680` |
-| `lang/eng.traineddata.gz` | 2,952,873 | `45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91` |
-| `lang/chi_sim.traineddata.gz` | 1,718,768 | `b8a23f10c7de500891eb458a8adc9cc58ab7f242f08b7d149f5e9aea4ad5db7c` |
+Final live geometry probe is in `evidence/dsh-desktop/v030-live-geometry.json` and `v030-fixed-overlay.json`. Normal-mode CSS in `src/client/styles.js` contains **no selector for `[data-image-preview]`**, stock image, frame, controls, or any toolbar/stage. It only styles `[data-its-overlay]`/tokens and opt-in fullscreen attributes.
 
-## 2. Build and unit tests — PASS
+The browser harness additionally measured a **pixel max difference of 0** between:
 
-Commands: `npm install`, `npm run build`, `npm test`, `npm run pack:local`.
+1. stock baseline screenshot,
+2. while OCR was `preparing` (no overlay yet),
+3. after OCR was `ready` with transparent tokens mounted.
 
-- Build regenerated host/client bundles, allowed runtime files, and manifest. Client uses a classic `window.__ModuleLoader__.load({id:"dsh-image-text-select", factory})` wrapper around esbuild CJS; only `require("react")` remains external/host-provided.
-- Unit tests: **30/30 passed** (`node --test test/unit/*.test.mjs`).
-- Coverage: forked viewer geometry/fit/pan/rotation; OCR dimension preservation/downscale; bbox scaling and clamping with odd factors; vertical line clipping; CJK/Latin spacing and copied-text normalization; temporary-textarea clipboard fallback; SHA-256 vectors, binary lengths, and non-Web-Crypto fallback; cache-key sensitivity, LRU/mismatch/eviction/validation; ModuleLoader registration (one renderer, one keyed slot, no chat-lightbox override); authenticated prefix route; allow-list GET/HEAD/304/HEAD/traversal/405 behavior; captured Tesseract v7 blocks → NormalizedResult v1; CJK symbol splitting; low-confidence punctuation-noise filtering without hiding words.
+Stock DOM is unchanged except for one invisible absolute overlay appended beside the `<img>` and `position:relative` on its existing surface as the overlay's containing block. No wrapper, no modified image pixels, no modified button inventory.
 
-## 3. Browser E2E — PASS 32/32
+## 2. Automated checks
 
-Command: `node test/browser/e2e.mjs` (Microsoft Edge headless via `playwright-core`). It runs the actual built client script, actual host `assetResponse`, real bundled Tesseract WASM worker/models, viewer UI, and real browser native selection/clipboard.
+### Unit / bundle / host — 31 passed
 
-**Result: 32/32 checks, 0 failed groups, exit 0.** Local reports and screenshots were generated under git-ignored `test-results/` and `evidence/browser/`.
+`npm test` (final source):
 
-### Workflow highlights
+- Client bundle uses only `window.__ModuleLoader__.load`, requires **no** platform modules, and never calls `documentPreviews.register` or `slots.register`.
+- `inject = []`; applying it works in a context with no `locale`, `documentPreviews`, or `slots` services.
+- Stylesheet assertions: no stock-viewer normal rule, no gradients/checkerboard, no `dsh-ip-*`, no progress/retry/menu/OCR buttons, no selection mode; token transparency/pointer/selection rules present.
+- Rotation geometry tests cover 90/180/270/0, normalization, surface swap and scale.
+- Context-menu forwarding test proves token gestures are retargeted to the original stock `<img>` with coordinates preserved; non-token targets are untouched.
+- Host route tests: required auth, GET/HEAD, allow-list, ETag/304, traversal/backslash/unknown/405 rejection.
+- Existing OCR normalization/copy/hash/cache/geometry tests remain green.
 
-- Lazy behavior: opening the PNG showed image and OCR bar in idle/browse; zero OCR asset requests and zero overlay tokens before **Select text**.
-- Cold English OCR `demo_screenshot.png` (1180×520): **683 ms** click→ready in the final run. Observer captured `preparing` (`Preparing OCR… 0–100%`), `recognizing` (`Recognizing… 0, 14, 29, 43, 57, 100%`), then `ready`. 46 tokens, confidence 95, normalized text exactly matched the 5-line transcript (CER 0).
-- Network: exactly four runtime asset requests, all HTTP 200 under `/_dsh-image-text-select/assets/`: `runtime/worker.min.js`, `runtime/tesseract-core-relaxedsimd-lstm.wasm.js`, `lang/eng.traineddata.gz`, `lang/chi_sim.traineddata.gz`. No external request from page code; harness server logs and page requests agreed.
-- IndexedDB `dsh-image-text-select` / `ocr-results` stored normalized result keyed by real SHA-256 `e40742d2…`, schema, engine/version, languages, preprocessing, maxDim, and config. DOM token count/text/left/top/font-size matched all 46 normalized bboxes; transforms were finite `scaleX(...)`.
-- Real mouse-drag native selection + `Ctrl+C` exact clipboard: single word `pixels`; sentence `Offline OCR turns the pixels in this sidebar preview into real text.`; partial token `prev`; multi-line selection (105 chars, newline retained); Chinese line; mixed `Ctrl+C` line. Copy all exact for English (257 chars), Chinese (96 chars), and mixed. Copy button displays `Copied`/`已复制`.
-- Chinese UI: localized labels `选择文字`, `完成`, `复制全部`, `已复制`; 82 per-character spans; native Chinese selection has no inserted spaces; full Chinese and mixed demo transcripts exact.
-- Zoom: frame and token scaled **1.25×**; token/frame ratio deviation under 2%; normalized center drift ≈3.4e-8. A zoomed line selection copied only the visible token portion cleanly. Done cleared selection, restored browse drag/pan, tokens `pointer-events:none`; Fit reset; mode changes/zoom did not relaunch OCR.
-- Reload cache: full page reload then Select → ready in **35 ms** vs 683 ms cold, zero OCR asset requests, zero worker launch, all 46 spans restored. Copy all after cache hit remained exact.
-- Forced failure: first worker asset returned 503 → error message + **Retry**, image stayed ready, Select off, Copy all off. Retry created a fresh worker, recovered, and copied exact text. Corrupt bytes → decode error, OCR actions disabled, OCR idle.
-- Slow-asset/race test (350 ms per asset): busy button disabled, second programmatic click produced no duplicate worker; switching images discarded old work. New image stayed idle with zero tokens/records after 1.1 s; recognizing it then stored only its own 1040×310 record. No uncaught page errors.
-- Original fixture SHA-256 values unchanged after browser operations.
-- Console: no uncaught page errors; only classified Tesseract v7 native diagnostics: eight `Warning: Parameter not found: …` names at initialization and `Estimating resolution as 278`. They are benign engine `console.error`/stderr lines, not plugin exceptions or failed requests.
+### Real-Edge browser E2E — 21 passed
 
-### Fixture matrix (real bundled WASM worker)
+`npm run test:e2e`: Chromium Edge, real mouse/keyboard/native selection/Clipboard API/downloads, real bundled Tesseract worker on cold start, real normalized Chinese/English selection, a DOM replica built from the stock facts above.
 
-| Fixture | State | Conf. | Lines | Tokens | CER vs transcript | Observation |
-|---|---|---:|---:|---:|---:|---|
-| `bmp_sample.bmp` | ready | 94 | 2 | 7 | 0.0% | BMP format |
-| `code_label.png` | ready | 92 | 4 | 13 | 0.0%* | code punctuation kept; leading indentation normalized away |
-| `dark_mode.png` | ready | 95 | 3 | 20 | 0.0% | light-on-dark |
-| `demo_chinese.png` | ready | 92 | 5 | 82 | 0.0% | 1380×520 Chinese, exact; per-char spans |
-| `demo_mixed.png` | ready | 91 | 4 | 68 | 0.0% | 1560×390 mixed, exact including `Ctrl+C`, `eng`, `chi_sim` |
-| `demo_screenshot.png` | ready | 95 | 5 | 46 | 0.0% | main English evidence |
-| `en_paragraph.png` | ready | 95 | 4 | 33 | 0.0% | English paragraph |
-| `exif_rotated.jpg` | ready | 95 | 3 | 8 | 0.0% | Orientation=6; displays upright 640×340; boxes map to displayed orientation |
-| `mixed_zh_en.png` | ready | 92 | 4 | 45 | 3.3% | compact small print: `Tesseract.js`→`Tesseractjs`, punctuation/space diffs |
-| `no_text.png` | empty | 58 raw | 0 | 0 | 0.0% | punctuation-only `@、` noise filtered; no overlay/Copy all; image visible |
-| `phone_tall.png` | ready | 95 | 14 | 44 | 0.0% | 1080×2400 tall mobile-like screenshot |
-| `rotated_scan.png` | ready | 95 | 2 | 12 | 0.0% | 4° tilt handled by default primary pass |
-| `simple_table.png` | ready | 93 | 4 | 25 | 1.3% | default pass empty → automatic PSM 3 retry; `notes.jpg`→`notes,jpg`; columns collapsed to single spaces |
-| `tiny_text.png` | ready | 83 | 3 | 16 | 1.1% | deliberate 13 px degradation; lowercase `s` misread |
-| `transparent.png` | ready | 95 | 2 | 6 | 0.0% | transparent RGBA composited on white for OCR |
-| `webp_sample.webp` | ready | 94 | 2 | 7 | 0.0% | WebP format |
-| `wide_large.png` | ready | 95 | 3 | 14 | 0.0% | 3400×820 → OCR input 2800×675; scaleX 1.2142857 / scaleY 1.2148148; mapped token right 978.7 original px |
-| `zh_paragraph.png` | ready | 91 | 4 | 51 | 1.9% | final sentence `。` omitted by chi_sim; rest matches |
+Final observed results (`test-results/e2e/summary.json`, screenshots `evidence/browser-stock/`):
 
-\* CER ignores whitespace for readability; code indentation is not preserved by line normalization. Per-fixture OCR time in the final matrix was **340–624 ms** on the desktop test machine; not a phone performance claim.
+- silent OCR in progress: pixel max diff **0**; ready overlay: pixel max diff **0**; 46 English tokens, all token positions within `<0.5px` of natural-box projection.
+- cold OCR diagnostics: `jobsStarted=1, cacheMisses=1, cacheWrites=1, controllersCreated=1, recognitionsStarted=1, recognitionsSucceeded=1, errors=0`.
+- native English drag + Ctrl+C: `"Offline OCR turns"`.
+- second unique Chinese image: same warm controller (`controllersCreated=1`, `recognitionsStarted=2`); native Chinese selection copied `"图片文字选择"` with no inserted spaces.
+- reopening English image: `cacheHits=1`, `recognitionsStarted` stayed 2 (no OCR launched).
+- right-click token: original menu labels `Copy image, Download, Save as..., Show in folder`, forwarding target is stock `<img>`.
+- Copy Image: OS/browser image clipboard type `image/png`, pixels equal original; RGBA SHA-256 `4783d602abe17ca58bed58d4ad371d5329b01bc5fbd43ef44a01f7f8b37cb60a`.
+- Download from token: 42,188 bytes, exact original fixture bytes.
+- right-click uncovered image area: direct stock behavior.
+- `+`/`0`/`1` with an unrelated competing `role=menuitem` menu present: zoom state still correctly reaches fixed 50%, fit-width, fixed 100%; overlay tracks image.
+- `R`: 90→180→270→0, original and overlay aligned at each step; all transient inline image/surface styles removed at 0.
+- `F`: native fullscreen active, section fills viewport, overlay aligned; `Escape` restores pane and alignment.
+- stock Ctrl+wheel zoom (width grew >2×) + stock drag panning: scroll `[240,220] → [300,260]`, overlay aligned.
+- arrow panning works; stock hover-revealed zoom-out and Fit width dropdown work; overlay follows live pane resize `550.4 → 615.0 px` and back.
+- `no_text.png`: status `empty`, no overlay, no extra buttons.
+- page reload with plugin auto-enabled: IndexedDB cache hit, `recognitionsStarted=0`, `controllersCreated=0`, no OCR launched.
 
-### Mobile-width emulation (not real phone proof)
+## 3. Real DSH Desktop verification
 
-Tested **390×844** and **360×800** Chromium contexts with `isMobile:true, hasTouch:true, deviceScaleFactor:2`:
+The final package was installed into the active desktop profile via the profile's plugin command after backing up its package/config/lock files outside the repository. The renderer was reloaded (Ctrl+R) and the installed `lib/client.js` hash was compared to the built artifact.
 
-- At 390 px Chinese UI: OCR bar height 73.84 px, two 93×38 px controls (targets ≥36 px); page/toolbar `scrollWidth == clientWidth`; no horizontal overflow. Touch tap Select → OCR ready; tap Copy all → exact Chinese transcript.
-- Native-style mouse selection rendered blue highlight at emulated width.
-- At 360 px: controls 69/81 px wide ×38 px high (`完成` / `已复制` when copied), both toolbars fit 360 px, zero overflow.
-- **Real phone confirmation remains pending.** No iPhone Safari or Android Chrome hardware was accessible in this session. Long-press handle dragging and the native iOS Copy sheet are not proven by Chromium emulation; see §6.
+Final built client: **124,570 bytes**, SHA-256 `9b5eff359b77d84e65f63f423464bdc8132e30c4b85d94fe8d76faf08d79e687`.
 
-## 4. Real DSH Desktop `0.3.0-rc.4` integration — PASS
+After installing the final tarball, the desktop profile's installed `lib/client.js` hash matched that value exactly. The reloaded renderer was smoke-checked in `evidence/dsh-desktop/v030-final-installed-smoke.json`: stock image count 1, old plugin viewer count 0, OCR status `ready`, image and overlay rects both `[716,347.07,551.43,243]`, radius `12px`, padding `12px`, only 3 stock controls, 0 extra top buttons, overlay `pointer-events:none`/transparent, diagnostics `cacheHits=2, recognitionsStarted=0, errors=0`.
 
-Installed with the packaged CLI:
+### 3.1 Appearance and invisibility
 
-```powershell
-dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.1.0.tgz
+- Opened `demo_screenshot.png` from real Files tab after installing v0.3.0. Header no longer offers a plugin viewer; stock Image renderer is used. Old `[data-its-viewer]` count = **0**, stock `[data-image-preview]` = **1**.
+- Live DOM: image rect `[716.0001,347.0714,551.4286,243.0000]`, overlay rect after final alignment fix exactly `[716.0001,347.0714,551.4286,243.0000]`; stock frame padding `12px`, image radius `12px`, frame background `rgba(0,0,0,0)`, no background-image.
+- Overlay computed background `rgba(0,0,0,0)`, border `0px`, box-shadow `none`, pointer-events `none`; tokens text fill transparent, only tight token boxes pointer-events auto/text cursor.
+- Stock controls array = `["Zoom out","Choose zoom","Zoom in"]`; no top buttons, no OCR buttons/menus/progress/retry node. Screenshot `evidence/dsh-desktop-v0.3.0/01-stock-viewer-with-invisible-ocr-ready.webp`.
+- Real DOM alignment JSON saved at `evidence/dsh-desktop/v030-fixed-overlay.json`; artifacts under evidence are CUA captures and can contain transient desktop/devtools thumbnails outside/over the pane's blank top margin, but the stock viewer region itself matches measured stock geometry/styles.
+
+### 3.2 Automatic OCR, caching, reuse
+
+- First `demo_screenshot` open after upgrade: `status=ready`, one overlay, `imagesSeen=1,jobsStarted=1,cacheHits=1,cacheMisses=0,controllersCreated=0,recognitionsStarted=0,errors=0`. Existing normalized IndexedDB cache from v0.2.0 was reused; no worker/recognition launched. This also confirms schema/cache compatibility.
+- Created unique content-hash copies for cold testing (temporary files removed afterward). On the **exact final installed artifact** (`9b5eff…`, after reload):
+  - unique mixed zh/en copy C: `status=ready`, `controllersCreated=1, recognitionsStarted=1, recognitionsSucceeded=1, cacheMisses=1, cacheWrites=1, overlaysMounted=3, errors=0` (`evidence/dsh-desktop/v030-final-artifact-cold-c.json`).
+  - second unique English copy D: `controllersCreated` stayed **1**, `recognitionsStarted=2`, `recognitionsSucceeded=2`, `cacheMisses=2`, `cacheWrites=2`, `errors=0` (`v030-final-artifact-cold-d.json`) → warm controller/worker reused.
+  - after renderer reload with that unique image open: `jobsStarted=2,cacheHits=2,cacheMisses=0,controllersCreated=0,recognitionsStarted=0` → persisted IndexedDB hit and zero recognition.
+- No OCR UI was added; progress is never rendered, only internal state attributes/diagnostics.
+
+### 3.3 Native selection / Ctrl+C
+
+- Real CUA window-directed mouse drag over the live stock image selected exactly the blue-highlighted `Offline OCR turns`; Ctrl+C put `"Offline OCR turns"` on the real Windows clipboard (`evidence/dsh-desktop-v0.3.0/english-clipboard.txt`, screenshot `02-english-native-selection.webp`).
+- Chinese unique fixture (cold OCR, 82 tokens): drag across title selected blue `图片文字选择`; Ctrl+C clipboard was exactly `图片文字选择` (6 chars, zero spaces between Han characters). Evidence `08-chinese-native-selection.webp`, `chinese-clipboard.txt`.
+- Final installed build after cleanup also re-tested English drag/Ctrl+C: `"Offline OCR turns"` (`final-english-clipboard.txt`, `16-final-build-native-selection.webp`).
+
+### 3.4 Right-click regression: live menu
+
+Right-click CUA on a transparent token `pixels` while OCR overlay was active opened the genuine DSH shared image menu at the pointer:
+
+```
+Copy image
+Download
+Save as...
+Show in folder
 ```
 
-Install exit code 0; lockfile supply-chain policy passed; pnpm added `dsh-image-text-select 0.1.0`. DSH printed a pre-existing incompatibility notice for unrelated `dsh-ops@0.5.8`; it was left untouched and already showed **Not running** in the installed-plugin UI. No exemption, other plugin, or core file was changed.
+Screenshot: `evidence/dsh-desktop-v0.3.0/03-right-click-on-ocr-token-stock-menu.webp` — menu overlays the stock image; no plugin menu exists. Right-click on uncovered baseline area earlier was also re-checked as direct stock image event.
 
-Profile changes before/after backup were limited to `package.json` (dependency + bundle tail) and `pnpm-lock.yaml`; `cordis.patch.yml` and other profile config were unchanged. After a full Desktop relaunch, the plugin loaded in the active profile. Private local CUA captures documented these observations:
+### 3.5 Copy Image writes real pixels
 
-- Right sidebar showed our OCR bar (`Select text`, `Copy all`, `OCR idle · runs locally`), then after click **Done** and `Text ready · drag to select` over the image.
-- Real Desktop native selection highlighted the full English sentence in blue including punctuation. Windows clipboard readback matched **68 characters** exactly.
-- Real Desktop **Copy all** wrote the complete **257-character** five-line English transcript to the Windows clipboard; CRLF→LF normalized comparison was exact.
-- On `demo_chinese.png`, real Desktop mouse selection highlighted large Chinese glyphs; `Ctrl+C` wrote exactly `片文字选` (4 chars, no whitespace).
-- Real Chinese **Copy all** wrote **96 characters**; clipboard matched `test/fixtures/demo_chinese.png.txt` exactly, with zero single-space insertions between adjacent Han characters.
-- After Done returned Browse mode, the zoom control updated **39% → 49%** and the image enlarged.
-- DSH's viewer-choice menu listed **Image Text Select ✓** and built-in **Image**. Selecting **Image** rendered the native viewer with no OCR bar.
-- Reselecting our viewer gave idle state; Select returned ready immediately from local cache.
-- On shapes-only `no_text.png`, status was **No text found**, image stayed visible, and both OCR actions were disabled.
-- Plugins page showed `dsh-image-text-select` enabled; toggling off restored native preview live; toggling on restored our viewer live. Final state was enabled.
+Clicked the live menu's **Copy image** on the token menu. DSH showed its own **Copied** toast. `PIL.ImageGrab.grabclipboard()` read a real PNG image from the Windows clipboard:
 
-### Verification-method limitation (not a plugin defect)
+- size 1180×520 RGB (same as original fixture);
+- saved clipboard image: `evidence/dsh-desktop-v0.3.0/04-windows-clipboard-after-copy-image.png`;
+- Pillow pixel diff against `test/fixtures/demo_screenshot.png`: bbox `None`, mean absolute RGB `[0.0, 0.0, 0.0]`, extrema all `(0,0)`, `tobytes()` equal **True**.
 
-CUA system-input approval was unavailable, and window-directed drag messages did not produce Chromium text selection in the Electron window. Real Desktop highlight/copy therefore used native mouse click anchor + Shift-click extension (+ Shift+End). True press-move-release mouse drag, two-line drag, partial-token drag, and drag after zoom were exercised with trusted Chromium mouse input in §3's Playwright E2E using the exact built bundle. Both are native browser Selection; the plugin injects no synthetic mouse-selection code.
+Therefore Copy Image copied original image pixels, not OCR text. Plugin code contains no image-copy implementation; the stock target went through the unmodified stock file action.
 
-## 5. Privacy / security evidence
+### 3.6 Download / Save as
 
-- Client and host source include no telemetry, analytics, cloud OCR/API calls, API keys, or external asset URLs used at runtime. Tesseract receives plugin-route `workerPath`, directory `corePath`, and `langPath`; observed requests were local only.
-- The browser route is same-origin in both carriers: Desktop `dsh-app://app` forwards non-shell paths with its private cookie, and the client resolves `document.baseURI` relative URLs. Client code never reads or embeds a Desktop private cookie/token.
-- Host route unit tests cover `auth:'required'`, GET/HEAD only, exact six-file allow-list, 304 on strong/weak ETag, HEAD headers, unknown files, directory path, encoded traversal, encoded slash/backslash, and POST 405. The responder reads only a manifest-selected bundled file into a Response body.
-- Only normalized result JSON (not pixels) is persisted in IndexedDB; private-mode/quota errors are swallowed and OCR still works from memory. OCR text renders strictly via text nodes.
-- Published artifacts exclude profile backups, screenshots, test logs, local paths, and environment files. The public release contains only source, synthetic fixtures, built runtime assets, and sanitized documentation.
+Clicked **Download** on the live token context menu. DSH showed **Download complete · Show in folder**. Windows `Downloads\demo_screenshot.png` appeared (42,188 bytes) and its SHA-256 `e40742d2faa26306e4790cf318cd021ff0ceac03ecac72e2d794b0e660a34c02` equals the fixture's SHA-256 exactly. Copy saved at `evidence/dsh-desktop-v0.3.0/07-dsh-stock-download-original.png`; toast screenshot `06-after-stock-download.webp`. The test download was removed from Downloads after verification. **Save as...** remains the stock menu row/handler (not bypassed or replaced).
 
-## 6. Honest limitations and remaining external check
+### 3.7 Pan, zoom, rotation, fullscreen, keyboard shortcuts in real DSH
 
-1. **Real phone hardware only:** confirm on iPhone Safari and Android Chrome connected to DSH Web over a local network/tunnel: tap Select, long-press a word, adjust both native selection handles, tap native **Copy**, then **Copy all**. Touch emulation verifies layout, ≥36 px controls, no overflow, touch taps, and offline WASM; it cannot prove iOS handle hit testing or its Copy sheet.
-2. **OCR is best effort, not perfect:** compact/very small mixed text showed 3.3% CER; a ruled table misread one filename dot as a comma (1.3% CER); deliberately tiny text degraded; `chi_sim` occasionally drops final punctuation or confuses similar punctuation. Handwriting, decorative fonts, blur, perspective, vertical/curved text, and sub-10px glyphs are outside the accuracy promise. Code indentation/table column spacing are normalized, not reconstructed.
-3. **Real-desktop network/console panels were not instrumented.** Offline/local-route behavior is verified by harness request capture plus the installed host-route/WebServer integration succeeding in real DSH Desktop.
-4. **No host OCR accelerator or second OCR engine** was added; measured browser WASM latency was sub-second on the desktop test class for clear fixtures.
-5. To undo completely, remove `dsh-image-text-select` through DSH's plugin manager/CLI or restore the profile files from the pre-install backup, then restart. Live disabling restored native preview without restart; final state was re-enabled and confirmed.
+Readback probes are saved in `evidence/dsh-desktop/`:
+
+- `+`: stock mode changed to fixed, `--document-zoom=0.75`; img rect `[601.71,352.07,780,225]`, overlay rect identical. Stock zoom controls remain `Zoom out/Choose zoom/Zoom in`.
+- `0`: stock mode returned `fit-width`, zoom `0.52981`, img rect `[716,389.04,551.43,159.06]`, overlay rect identical; no stuck dropdown.
+- `1`: stock mode fixed `zoom=1`, img rect `[472,314.57,1040,300]`, overlay rect identical; scoped dropdown selection works even with DSH's composer/model menu (`More models` role=menuitem) present in DOM.
+- `R`: image transform `rotate(90deg)`, rotation state 90; img rect `[837.71,128,300,1040]`, overlay rect identical. Three more `R` presses returned to rotation 0 and upright stock layout. Screenshot `12-live-90deg-rotated-stock-and-ocr.webp`.
+- `F`: real native fullscreen entered; CUA screenshot `13-live-fullscreen-rotated-stock.webp` shows dark full-window backdrop with rotated stock image centered; `Escape` returned to DSH pane (`14-after-escape-from-fullscreen.webp`), `fullscreen` state cleared to null.
+- Stock drag panning at 100% zoom: dragged uncovered image area by ~80 CSS px; scrollport `scrollLeft` changed `0 → 24` (browser coalesced queued window input), image x moved `716 → 692`; overlay x moved with it to exactly `692`. `v030-before-pan.json`, `v030-after-pan.json`. Stock panning still operates and overlay stays attached.
+- Stock hover zoom controls were visible and clickable in real pane; earlier direct Fit width selection reset zoom to 53% and overlay followed.
+- Real Chinese fixture was fitted to window and screenshot showed stock rounded image with transparent overlay maintaining selectable title; no ghost UI from plugin.
+
+## 4. Real-Desktop defects found and fixed during verification
+
+1. **Cold/rapid overlay mount at pane opening animation:** first real measurement showed overlay 543.43 px wide while stock image had settled to 551.43 px — an 8 px stale scale. Cause: appended natural-size overlay temporarily caused scrollbars during the initial transform before its first paint. Fix in `ensureOverlay`: hide+`scale(0)` before append, compute geometry while out of overflow layout, then reveal and refresh on next animation frame. Re-measured live: both rectangles exactly `[716.0001,347.0714,551.4286,243.0000]`. Harness now includes live pane resize alignment check.
+2. **Keyboard `0`/`1` selected the wrong global menu item:** real DOM had an unrelated app dropdown with `role=menuitem` ("More models") before the stock zoom menu. Fix in `chooseStockZoom`: scope candidates to the `role=menu` containing the stock zoom percentage presets, then choose fit or 100%. Re-tested physically with +/0/1; final build reaches expected stock zoom values with overlay aligned. Harness includes a competing menu regression check.
+
+## 5. Final status
+
+- Unit/bundle/host tests: **31 passed**.
+- Browser E2E: **21 passed** (20 checks + summary).
+- Real DSH Desktop: stock appearance/geometry, native English + Chinese selection/Ctrl+C, right-click on OCR token menu + actual Copy Image pixel equality + Download byte equality, automatic cold/hit OCR, cache persistence across reload, warm worker reuse, stock zoom via shortcuts, R/F/Escape, and panning all verified.
+- Only normal-mode DOM additions observed in live DSH: one transparent overlay inside the stock zoom surface (`data-its-overlay`), invisible status/rotation data attributes, and inline `position:relative` on that surface. No DSH core/app.asar edits; no OCR buttons, selection modes, progress bars, custom menus, or replacement viewer.

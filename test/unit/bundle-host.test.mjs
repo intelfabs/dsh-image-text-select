@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { apply as applyHost, assetResponse, ASSET_ROUTE } from "../../lib/index.js";
 import { ASSET_FILES } from "../../lib/asset-manifest.js";
+import { STYLE, STYLE_TAG_ID } from "../../src/client/styles.js";
 
 const CLIENT_PATH = new URL("../../lib/client.js", import.meta.url);
 const SOURCE = readFileSync(CLIENT_PATH, "utf8");
@@ -11,28 +12,38 @@ const SOURCE = readFileSync(CLIENT_PATH, "utf8");
 function loadClient() {
   let definition;
   const created = [];
-  const React = {
-    createElement: (type, props, ...children) => ({ type, props, children }),
-    useState: (value) => [typeof value === "function" ? value() : value, () => {}],
-    useRef: (value) => ({ current: value }),
-    useEffect: () => {},
-    useLayoutEffect: () => {},
-    useCallback: (fn) => fn,
-    useMemo: (fn) => fn(),
-  };
   const document = {
+    defaultView: null,
     querySelector: () => null,
+    querySelectorAll: () => [],
     createElement: () => {
-      const tag = { dataset: {}, style: {}, textContent: "", appendChild: () => {} };
+      const tag = {
+        dataset: {},
+        style: { removeProperty() {}, setProperty() {}, getPropertyValue: () => "" },
+        textContent: "",
+        appendChild: () => {},
+        setAttribute: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
       created.push(tag);
       return tag;
     },
     head: { appendChild: () => {} },
+    body: { style: {} },
+    documentElement: { style: {} },
     addEventListener: () => {},
     removeEventListener: () => {},
-    body: { style: {} },
   };
-  const window = { __ModuleLoader__: { load: (value) => (definition = value) } };
+  const window = {
+    __ModuleLoader__: { load: (value) => (definition = value) },
+    document,
+    setTimeout,
+    clearTimeout,
+    navigator: { userAgent: "node-test" },
+    MouseEvent: class MouseEvent {},
+  };
+  document.defaultView = window;
   const sandbox = {
     window,
     document,
@@ -49,91 +60,150 @@ function loadClient() {
   vm.runInContext(SOURCE, vm.createContext(sandbox));
   assert.ok(definition, "client must call window.__ModuleLoader__.load");
   const exports = definition.factory((name) => {
-    if (name === "react") return React;
     throw new Error(`unexpected platform module: ${name}`);
   });
   return { exports, definition, created };
 }
 
-test("client bundle is a DSH ModuleLoader classic script requiring only shared React", () => {
+test("client bundle is a dependency-free ModuleLoader classic script and registers no viewer override", () => {
   assert.match(SOURCE, /^\/\* dsh-image-text-select/);
   assert.match(SOURCE, /window\.__ModuleLoader__\.load\(\{/);
   const required = [...new Set([...SOURCE.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(required, ["react"]);
-  assert.match(SOURCE, /_dsh-image-text-select\/assets\//);
+  assert.deepEqual(required, [], "new architecture requires no host platform modules at all");
   assert.doesNotMatch(SOURCE, /react-dom/);
+  assert.doesNotMatch(SOURCE, /documentPreviews\.register/);
+  assert.doesNotMatch(SOURCE, /slots\.register/);
+  assert.doesNotMatch(SOURCE, /dsh-ip-/);
+  assert.doesNotMatch(SOURCE, /dsh-its-(progress|retry|menu|ocrbar|sr)/);
+  assert.match(SOURCE, /_dsh-image-text-select\/assets\//);
+  assert.match(SOURCE, /data-document-zoom-surface/);
+  assert.match(SOURCE, /contextmenu/);
   const { definition, exports } = loadClient();
   assert.equal(definition.id, "dsh-image-text-select");
   assert.equal(typeof exports.apply, "function");
-  assert.deepEqual([...exports.inject], ["slots", "locale", "documentPreviews"]);
+  assert.deepEqual([...exports.inject], []);
 });
 
-test("apply registers one external renderer and one keyed body slot; no lightbox override", () => {
+test("apply installs only the invisible enhancer effect; stock renderer and right-click target stay untouched", () => {
   const { exports, created } = loadClient();
-  const previews = [];
-  const slots = [];
-  const locales = [];
   const effects = [];
   const ctx = {
-    locale: {
-      bind: () => (key, values) =>
-        values === undefined ? key : key + JSON.stringify(values),
-      register: (namespace, dictionaries) => {
-        locales.push({ namespace, dictionaries });
-        return () => {};
-      },
-    },
-    documentPreviews: {
-      register: (definition) => {
-        previews.push(definition);
-        return () => {};
-      },
-    },
-    slots: {
-      inject: (name, factory) => factory(),
-      register: (options, component) => {
-        slots.push({ options, component });
-        return () => {};
-      },
-    },
+    // Deliberately no locale, documentPreviews, or slots services: apply must
+    // not depend on replacing the stock renderer.
     effect: (factory, label) => {
-      effects.push(label);
-      return factory();
+      const dispose = factory();
+      effects.push({ label, dispose });
+      return dispose;
     },
   };
-  exports.apply(ctx);
-  assert.equal(previews.length, 1);
-  const preview = previews[0];
-  assert.equal(preview.id, exports.VIEWER_ID);
-  assert.equal(preview.id, "dsh-image-text-select/viewer");
-  assert.equal(preview.priority, "extension");
-  assert.equal(preview.loading, "bytes-complete");
-  assert.equal(preview.wrap, false);
-  assert.deepEqual([...preview.extensions], ["png", "jpg", "jpeg", "webp", "bmp"]);
-  assert.deepEqual([...preview.binaryExtensions], [...preview.extensions]);
-  assert.equal(preview.title(), "viewerTitle");
-
-  assert.equal(slots.length, 1, "no chat lightbox registration is allowed in v1");
-  assert.equal(slots[0].options.name, "sidebar.right.tab.document");
-  assert.equal(slots[0].options.key, "dsh-image-text-select/viewer");
-  assert.equal(slots[0].options.locale, "imageTextSelect");
-  assert.equal(typeof slots[0].component, "function");
-  assert.equal(slots[0].options.inject().t("selectText"), "selectText");
-
-  assert.equal(locales.length, 1);
-  assert.equal(locales[0].namespace, "imageTextSelect");
-  assert.deepEqual(Object.keys(locales[0].dictionaries.zh).sort(), Object.keys(locales[0].dictionaries.en).sort());
-  assert.ok(created.some((tag) => tag.textContent.includes("[data-dsh-image-text-select]")));
-  assert.ok(created.some((tag) => tag.dataset.pluginCss === "dsh-image-text-select/viewer.css"));
-  assert.equal(effects.length, 3);
+  const enhancer = exports.apply(ctx);
+  assert.equal(effects.length, 1);
+  assert.match(effects[0].label, /invisible OCR/);
+  assert.equal(typeof effects[0].dispose, "function");
+  assert.equal(typeof enhancer.start, "function");
+  assert.equal(typeof enhancer.stop, "function");
+  assert.equal(enhancer.diagnostics.imagesSeen, 0);
+  assert.ok(created.some((tag) => tag.textContent.includes("[data-its-overlay]")));
+  assert.ok(created.some((tag) => tag.dataset.pluginCss === STYLE_TAG_ID));
+  effects[0].dispose();
 });
 
-test("stylesheet is scoped to the plugin root and includes selection styling", () => {
-  assert.ok(SOURCE.includes("[data-dsh-image-text-select]{"));
-  assert.ok(SOURCE.includes(".dsh-its-token::selection"));
-  assert.ok(SOURCE.includes("scaleX("));
-  assert.ok(SOURCE.includes("touch-action:auto"));
-  assert.ok(SOURCE.includes("[data-its-ocr-mode=\"select\"]"));
+test("stylesheet targets only plugin overlay/fullscreen nodes, never the stock viewer", () => {
+  assert.equal(STYLE_TAG_ID, "dsh-image-text-select/viewer.css");
+  assert.ok(STYLE.includes("[data-its-overlay]{"));
+  assert.ok(STYLE.includes(".dsh-its-token::selection"));
+  assert.ok(STYLE.includes("pointer-events:auto"));
+  assert.ok(STYLE.includes("user-select:text"));
+  assert.ok(STYLE.includes("touch-action:manipulation"));
+  assert.ok(STYLE.includes("color:transparent"));
+  assert.ok(STYLE.includes("pointer-events:none"));
+  assert.ok(STYLE.includes('[data-document-zoom-frame][data-dsh-its-fullscreen="true"]'));
+  assert.ok(STYLE.includes('[data-document-zoom-frame][data-dsh-its-fallback-fullscreen="true"]'));
+  assert.doesNotMatch(STYLE, /\[data-image-preview\]/, "no normal-mode rule over stock ImageBody");
+  assert.doesNotMatch(STYLE, /\[data-dsh-image-text-select\]/, "no wrapper UI");
+  assert.doesNotMatch(STYLE, /linear-gradient|checkerboard/i);
+  assert.doesNotMatch(STYLE, /\.dsh-ip-/, "no custom stock-like viewer classes");
+  assert.doesNotMatch(STYLE, /dsh-its-(progress|retry|menu|ocrbar|sr)/);
+  assert.doesNotMatch(STYLE, /select-text|ocr-mode|data-its-action/);
+});
+
+test("stock rotation-layout helper swaps the layout box for quarter turns and preserves scale", async () => {
+  const { computeRotationLayout } = await import("../../src/client/overlay.js");
+  const base = { width: 400, height: 200, naturalWidth: 800, naturalHeight: 400 };
+  const r90 = computeRotationLayout({ ...base, rotation: 90 });
+  assert.equal(r90.surfaceWidth, 200);
+  assert.equal(r90.surfaceHeight, 400);
+  assert.equal(r90.left, -100);
+  assert.equal(r90.top, 100);
+  assert.equal(r90.scaleX, 0.5);
+  assert.equal(r90.scaleY, 0.5);
+  assert.equal(r90.imgTransform, "rotate(90deg)");
+  assert.match(r90.overlayTransform, /translate\(-100px, 100px\) translate\(200px, 100px\) rotate\(90deg\) translate\(-200px, -100px\) scale\(0\.5, 0\.5\)/);
+  const r180 = computeRotationLayout({ ...base, rotation: 180 });
+  assert.equal(r180.surfaceWidth, 400);
+  assert.equal(r180.surfaceHeight, 200);
+  assert.equal(r180.left, 0);
+  assert.equal(r180.top, 0);
+  assert.match(r180.overlayTransform, /rotate\(180deg\)/);
+  const r270 = computeRotationLayout({ ...base, rotation: 270 });
+  assert.equal(r270.surfaceWidth, 200);
+  assert.equal(r270.surfaceHeight, 400);
+  assert.match(r270.overlayTransform, /rotate\(270deg\)/);
+  const r450 = computeRotationLayout({ ...base, rotation: 450 });
+  assert.equal(r450.rotation, 90);
+  const rNeg = computeRotationLayout({ ...base, rotation: -90 });
+  assert.equal(rNeg.rotation, 270);
+  const zero = computeRotationLayout({ ...base, rotation: 0 });
+  assert.equal(zero.overlayTransform, "translate(0px, 0px) translate(200px, 100px) rotate(0deg) translate(-200px, -100px) scale(0.5, 0.5)");
+});
+
+test("context-menu forwarding retargets a transparent token to the original stock img", async () => {
+  const { forwardContextMenuEvent } = await import("../../src/client/overlay.js");
+  const calls = [];
+  class FakeMouseEvent {
+    constructor(type, init) {
+      this.type = type;
+      this.init = init;
+      this.defaultPrevented = false;
+    }
+    preventDefault() {
+      this.defaultPrevented = true;
+    }
+  }
+  const img = {
+    isConnected: true,
+    dispatchEvent(event) {
+      calls.push({ target: "img", event });
+      return true;
+    },
+  };
+  const token = { closest: (selector) => (selector === ".dsh-its-token" ? token : null) };
+  const original = {
+    target: token,
+    defaultPrevented: false,
+    propagationStopped: false,
+    clientX: 321,
+    clientY: 123,
+    button: 2,
+    buttons: 2,
+    detail: 0,
+    preventDefault() { this.defaultPrevented = true; },
+    stopPropagation() { this.propagationStopped = true; },
+  };
+  const handled = forwardContextMenuEvent({ img }, original, { MouseEvent: FakeMouseEvent });
+  assert.equal(handled, true);
+  assert.equal(original.defaultPrevented, true);
+  assert.equal(original.propagationStopped, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].target, "img");
+  assert.equal(calls[0].event.type, "contextmenu");
+  assert.equal(calls[0].event.init.clientX, 321);
+  assert.equal(calls[0].event.init.clientY, 123);
+  assert.equal(calls[0].event.init.button, 2);
+  assert.equal(calls[0].event.init.bubbles, true);
+  // Non-token overlay targets are untouched so the stock image receives them directly.
+  const other = { target: { closest: () => null }, preventDefault() { throw new Error("must not prevent"); } };
+  assert.equal(forwardContextMenuEvent({ img }, other, { MouseEvent: FakeMouseEvent }), false);
 });
 
 test("host route is authenticated, read-only, and allow-list based", () => {
@@ -200,7 +270,7 @@ test("asset route serves allow-listed bytes, ETag 304, HEAD, and rejects everyth
   assert.equal((await assetResponse(new Request(base + "runtime/not-there.js"))).status, 404);
   assert.equal((await assetResponse(new Request(base + "runtime/"))).status, 404);
   assert.equal((await assetResponse(new Request(base))).status, 404);
-  assert.equal((await assetResponse(new Request(base + "%2e%2e/%2e%2e/package.json"))).status, 404);
+  assert.equal((await assetResponse(new Request(base + "%2e%2e%2e%2e/package.json"))).status, 404);
   assert.equal((await assetResponse(new Request(base + "runtime%2F..%2Fpackage.json"))).status, 404);
   assert.equal((await assetResponse(new Request(base + "runtime%5Cworker.min.js"))).status, 404);
   assert.equal((await assetResponse(new Request("http://127.0.0.1:1234/other/runtime/worker.min.js"))).status, 404);

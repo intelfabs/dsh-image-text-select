@@ -2,12 +2,14 @@
 
 `dsh-image-text-select` is a local, MIT-licensed plugin. It is not an official DeepSeek product. The package redistributes the following open-source components or adaptations; their licenses remain with their respective authors.
 
-## Forked viewer baseline
+Version `0.3.0` removes the forked image viewer entirely. The plugin now enhances DSH's stock viewer from outside and does not import, copy, or redistribute the reference plugin's viewer code. The bundled OCR component versions, files, and checksums below are unchanged from `0.1.0`/`0.2.0`.
+
+## Historical reference (not bundled code)
 
 - **Project:** [`VFVrPQ/dsh-preview-image`](https://github.com/VFVrPQ/dsh-preview-image), npm `dsh-preview-image@0.1.1`
 - **Pinned revision inspected and vendored:** commit `5f118c2edb65f9d8283d21fc70b141d40ac2104e` (2026-11-18). The unmodified reference checkout, including its tests and license, is kept at `vendor/upstream-preview-image/` in the source project and is not included in the installed tarball.
 - **License:** MIT, Copyright (c) 2026 VFVrPQ. Full text: [`licenses/MIT-VFVrPQ-dsh-preview-image.txt`](licenses/MIT-VFVrPQ-dsh-preview-image.txt).
-- **What was adapted:** view-fit math and helpers (`fitScale`, `rotatedHalfExtents`, `clampAxis`, `clampView`, `zoomAround`, `clampScale`), file-name/media-type parsing, zoom/rotate/full-screen toolbar layout and icons, locale structure, scoped-style conventions, and the ModuleLoader bundle approach. The package/id/namespace/selectors were renamed to `dsh-image-text-select`; the upstream chat-lightbox registration and lightbox UI were deliberately removed. OCR preprocessing, worker controller, normalized result, cache, copy logic, selectable spans, status states, and host asset route are new for this project.
+- **Prior releases only:** v0.1.0/v0.2.0 adapted that project's viewer helpers, toolbar/icon layout, and locale structure. v0.3.0 neither uses those viewer portions nor presents itself as that plugin. The vendored checkout and license copy are retained for project history/attribution only. Current OCR preprocessing, controller, normalized result, cache, copy logic, selectable DOM text layer, stock-viewer observer, rotation layout helper, context-menu forwarding, and host asset route are original to `dsh-image-text-select`.
 
 ## OCR engine and runtime (bundled locally)
 

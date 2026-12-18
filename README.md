@@ -1,110 +1,121 @@
-# Image Text Select · `dsh-image-text-select`
+# Image Text Select · `dsh-image-text-select` v0.3.0
 
-A local, reversible DSH plugin that turns text inside a **right-sidebar image preview** into real, selectable text. Open a supported image, choose **Select text**, and transparent OCR spans are laid over the actual pixels. Drag with the mouse or use native touch selection to highlight words; copy with `Ctrl+C` / `Cmd+C`, or use **Copy all**.
+**The stock DSH image viewer, with automatic selectable OCR as an invisible extra capability.**
 
-Version `0.1.0` targets **DSH Desktop 0.3.0-rc.4** and its Web UI. It is an external plugin: no DSH core file or `app.asar` is modified.
+Version `0.3.0` targets **DSH Desktop 0.3.0-rc.4**. It is an external, reversible plugin: no DSH core file or `app.asar` is touched.
+
+The plugin no longer registers a document renderer, sidebar slot, React viewer, toolbar, or menu. DSH's built-in `ImageBody` stays the actual viewer. The plugin observes mounted stock images, runs local OCR silently, and appends one transparent native-selectable text layer after recognition succeeds. In normal use the only visible trace is the browser/OS selection highlight while the user drags over recognized text.
+
+## What v0.3.0 fixes
+
+- **Appearance is the stock viewer again:** original background, fit-width behavior, 12 px frame padding, rounded image, shadow-free image box, and DSH's own hover-revealed zoom controls. There is no plugin stage, toolbar, metadata strip, progress line, retry chip, overflow menu, or OCR button.
+- **Right-click is restored:** right-clicking the image or a transparent OCR token opens DSH's original shared image context menu with **Copy image**, **Download**, **Save as...**, and **Show in folder** (localization and availability remain DSH's).
+- **Copy image copies pixels:** the stock file-action provider builds its image target from the original stock `<img>` and reads the original file bytes. The clipboard receives the image, never the OCR transcript.
+- **Download / Save as use the original image:** DSH's original file-action path is unchanged. A verified Download was byte-for-byte identical to the source PNG.
+- **OCR stays invisible and automatic:** it starts after the image has painted (cache first), with no progress bar, mode switch, or extra controls. Cache hits mount tokens almost immediately.
+- **Performance is kept:** warm `OcrController` reuse, memory + IndexedDB normalized-result cache, bounded canvas preprocessing, pixel-hash-keyed cache entries, `eng + chi_sim`, and the bundled relaxed-SIMD/SIMD/scalar LSTM runtime are unchanged from v0.2.0.
+- **Interaction capabilities are preserved:** stock panning, Ctrl+wheel zoom, hover zoom controls and Fit width/100% menu all remain functional. Keyboard `+` / `-`, `0`, `1`, `R`, `F`, arrow panning, and `Esc` remain available without adding UI. `R` and `F` are the only opt-in presentation additions (rotated layout and fullscreen on the stock viewer section); no normal-mode style targets the stock viewer.
 
 ## Use
 
-1. Open a `png`, `jpg`, `jpeg`, `webp`, or `bmp` file in DSH's right sidebar. With the plugin enabled, the **Image Text Select** viewer is the external image renderer. The built-in image viewer remains available from DSH's viewer menu.
-2. The image opens in **Browse** mode. No OCR has run yet. Pinch, wheel, drag, Fit / Fit width / 1:1, rotate, and full screen work like an ordinary image viewer.
-3. Click **Select text** (touch: tap). The compressed local runtime and `eng + chi_sim` models load through the plugin's own authenticated host route. Status shows `Preparing OCR… NN%`, then `Recognizing… NN%`.
-4. When ready, the button changes to **Done**, and transparent text boxes sit over the visible words. Drag across text to see the blue/teal native selection highlight.
-   - Desktop: `Ctrl+C` / `Cmd+C` copies the normalized selection.
-   - Phone: long-press/drag for native selection handles, then the native Copy menu. **Copy all** is a one-tap alternative.
-   - **Copy all** copies the entire normalized OCR transcript; the button briefly shows **Copied**.
-5. **Done** returns to Browse mode and clears the overlay selection, so pan/zoom gestures work normally. Switching images resets mode/result and discards any stale in-flight job.
-6. A recognized result is cached locally. Closing and reopening, or reloading the Web page, makes the same image ready almost immediately without launching a worker or re-fetching OCR assets.
+1. Open a supported image file (`png`, `jpg`, `jpeg`, `webp`, `bmp`, and stock's other raster types) in DSH's right sidebar. The stock **Image** viewer is used automatically; there is no second plugin viewer in the Open with list.
+2. Local OCR starts on its own after paint. Nothing is shown while it runs. If recognition finds no text, the stock image simply stays unchanged.
+3. Once tokens exist, drag directly across visible words in the image. Native browser selection draws the highlight; `Ctrl+C` / `Cmd+C` copies the normalized selection, including CJK/Latin spacing rules and line breaks.
+   - A drag that begins on a transparent token belongs to native text selection.
+   - A drag that begins on an uncovered part of the stock image belongs to the stock pan handler. At fit-width or when there is no overflow it keeps the stock native drag behavior.
+   - Touch long-press/drag uses the browser's native text selection over token boxes.
+4. Right-click anywhere on the image or a token and use the normal stock menu:
+   - **Copy image** — original image pixels are written to the OS clipboard (`image/png`).
+   - **Download** — DSH downloads the original image file.
+   - **Save as...** — DSH's original save flow.
+5. Stock zoom/pan remain available through the hover-revealed bottom-right controls, its zoom dropdown, Ctrl+wheel, and image dragging when overflow exists.
 
-### Status and edge states
+### Keyboard shortcuts (invisible; when focus/selection is in the stock viewer)
 
-| Status | Meaning |
+| Key | Action |
 |---|---|
-| `OCR idle · runs locally` | Browse mode; OCR is lazy and has not run for this image. |
-| `Preparing OCR… NN%` | Checking cache / preparing the bounded canvas / loading worker, core, and language data. |
-| `Recognizing… NN%` | Tesseract is running in its Web Worker; the UI stays responsive. |
-| `Text ready · drag to select` | Transparent tokens are active; Done/Copy all are available. |
-| `No text found` | OCR produced no usable tokens. The original image stays visible, Select mode stays off, and Copy all stays disabled. |
-| OCR error + **Retry** | Worker/asset/recognition failure. The image remains visible; Retry creates a fresh worker. |
-| Decode error | Corrupt/unreadable bytes show a normal viewer error and OCR controls are disabled. |
+| `+` / `-` | Trigger the stock Zoom in / Zoom out controls |
+| `0` | Choose **Fit width** in the stock zoom dropdown |
+| `1` | Choose **100%** in the stock zoom dropdown |
+| `R` | Rotate the stock image and aligned text layer by 90° (`0→90→180→270→0`) |
+| `F` | Fullscreen the stock viewer section; `Esc` exits |
+| Arrows | Scroll the stock pan scrollport |
+| `Ctrl`/`Cmd` + `C` | Copy selected OCR text natively (normalized by the plugin) |
 
-A click while OCR is running is ignored (the button is disabled), so a second worker cannot start. If the image changes while OCR runs, the old job is cancelled/epoch-tagged and its late output is never applied or cached under the new image.
+The plugin does not intercept typing in inputs or editable elements and ignores events with Ctrl/Cmd/Alt modifiers. `0`/`1` explicitly scope to the stock zoom dropdown and ignore unrelated app menus.
 
-## Supported scope
+## How it works
 
-- **Formats:** `png`, `jpg`, `jpeg`, `webp`, `bmp`.
-- **Not claimed:** `gif`, `ico`, `svg`, PDF, HEIC, chat lightbox images, markdown-inline images. Unsupported formats fall back normally.
-- **Primary OCR target:** clear, upright text in screenshots/documents, including English, Simplified Chinese, mixed Chinese/English, dark screenshots, numbered lists, simple tables, and code-like text (best effort).
-- **Known accuracy limits:** handwriting, decorative fonts, sub-10px glyphs, motion blur, steep perspective, curved/vertical text, or tilted scans can degrade recognition or box alignment. Tesseract's `chi_sim` model can drop a closing punctuation mark or confuse similar punctuation. In our fixture matrix, compact small-print mixed text had a 3.3% character error rate, a ruled table misread one filename dot as a comma, and deliberately tiny text changed a capital `S` to lowercase `s`. Code punctuation was recognized, but leading indentation is intentionally normalized away. See [VERIFY.md](VERIFY.md) for the exact results.
-- **Not promised:** perfect OCR, exact original layout/whitespace, document editing, OCR of arbitrary regions, or native mobile apps.
+### Stock-first architecture
 
-## Privacy and security
+- **Client entry** (`src/client/index.js` → `lib/client.js`): a dependency-free classic `window.__ModuleLoader__` bundle. `inject = []`; no locale, slot, document-preview registry, React, or `react-dom` use. `apply(ctx)` installs only a small stylesheet and one effect that starts the enhancer.
+- **Stock enhancer** (`src/client/stock-enhancer.js`): one `MutationObserver` watches for stock image bodies matching `[data-image-preview] [data-document-zoom-surface] > img`. For each image it:
+  1. Waits until the stock image is decoded and visible; hidden tabs stay idle.
+  2. Waits two animation frames, then reads the blob URL's original bytes, hashes them, and checks the memory/IndexedDB cache before doing any OCR work.
+  3. On a miss, draws the stock `<img>` to an opaque white bounded canvas (EXIF orientation honored by the browser), sends it to the warm local worker, normalizes/caches the result, and publishes it.
+  4. Appends a single `div[data-its-overlay]` **beside** the stock `<img>` inside the stock zoom surface. It never wraps, replaces, re-parents, or restyles the normal-mode image/frame/controls.
+  5. Keeps the overlay aligned with the image's real rendered box using `ResizeObserver` + viewport attribute observation. The overlay starts hidden/zero-scale until its first valid transform is in place, so it cannot transiently create scrollbars and freeze a stale scale.
+- **Transparent text layer** (`src/client/overlay.js`, `src/client/styles.js`): absolutely positioned spans in original-image pixel coordinates, scaled to the stock image box. A shared canvas measurement gives each token a tight horizontal `scaleX`. `::selection` is the familiar translucent blue; normal token text/background/outline are fully transparent. The layer is `pointer-events:none`; only tight token boxes are `pointer-events:auto` and `user-select:text`.
+- **Right-click forwarding** (`forwardContextMenuEvent`): only a context-menu gesture on a token is retargeted as a `contextmenu` event on the original stock `<img>` at the same client coordinates. DSH's own `getTriggerProps`/context-menu service then captures the stock image target and renders/executes its original Copy image / Download / Save as actions. The plugin has no menu and no image-copy implementation. Right-clicks on uncovered image areas already hit the stock `<img>` directly.
+- **Stock geometry as source of truth:** normal view overlay transform uses `rect.width/naturalWidth`, `rect.height/naturalHeight` from the stock `<img>`, so stock fit-width, pane resizes, fixed zoom, Ctrl+wheel, and scrolling need no duplicated fit math. Rotation is opt-in only, with a small inline layout-box swap on quarter turns and the equivalent affine transform on the overlay; four `R` presses remove the inline properties and restore stock CSS exactly.
+- **Copy normalization** (`src/client/copy.js`): unchanged pure normalizers; a capture-phase `copy` listener applies them only when native selection endpoints/common ancestor are inside an OCR overlay.
+- **OCR core** (unchanged from v0.2.0): `src/client/ocr-controller.js`, `image-preprocess.js`, `normalize-result.js`, `hash.js`, `cache.js`, `geometry.js` OCR mapping. One controller per enhancer lifetime is reused for successive images; cache hits do not create a controller or launch recognition. In-flight work is epoch-guarded; a hidden/removed image cancels only its own job.
+- **Host/assets** (`src/host/index.js`, `scripts/build.mjs`): same authenticated local asset route `/_dsh-image-text-select/assets/`, GET/HEAD only, exact allow-list of six compiled files, ETag/304, `nosniff`, no-referrer, same-origin resource policy. No image bytes go through the host route; OCR is entirely in the renderer's local Web Worker.
 
-- **OCR is local.** `tesseract.js@7.0.0`, `tesseract.js-core@7.0.0` (relaxed-SIMD, SIMD, and scalar LSTM variants), and `eng` + `chi_sim` `4.0.0_best_int` models are bundled. No cloud OCR/API, API key, analytics, telemetry, or CDN is used. OCR output never leaves the browser except through the user's own clipboard action.
-- **Images stay local.** The host half serves only the plugin's static engine files. Original image bytes are read-only: the viewer creates a private object URL from the borrowed `Uint8Array`; OCR draws the displayed `<img>` onto an opaque white canvas (so transparent PNGs work), then passes a PNG Blob to the Tesseract Web Worker in the browser. Image pixels never travel to the host route or session logs.
-- **Small, audited host surface.** `src/host/index.js` registers one named prefix route, `/_dsh-image-text-select/assets`, with `auth: 'required'`, GET/HEAD only, and a generated exact allow-list of six files. Unknown names, traversal, encoded traversal, and backslashes return 404. No arbitrary file path is accepted. Responses carry ETag/304 revalidation, `nosniff`, `no-referrer`, and same-origin resource policy. The route is served same-origin through both the browser Web Server and Desktop's `dsh-app://app` forwarding protocol (the desktop session cookie never enters renderer JavaScript).
-- **OCR text is untrusted.** Recognized text is placed only with React text nodes / DOM text, never HTML injection. Sensitive images still deserve care: OCR text is cached locally in the browser and may be copied to the OS clipboard when the user asks.
-- **Local cache.** Memory map plus IndexedDB database `dsh-image-text-select`, store `ocr-results`, capped at 64 results. Keys include SHA-256 of the original bytes, schema version, engine/version, language set, preprocessing version, max input dimension, and OCR config. Only normalized result JSON is stored, never image bytes. SHA-256 uses Web Crypto when available with a pure-JS fallback for plain LAN HTTP phone contexts; cache write failures/quota/private-mode errors are ignored. Quota cleanup/private-data clearing in the browser also clears this cache.
-- **No core/app changes.** The plugin is installed into the active profile's own dependency/bundle layer and can be removed cleanly.
+### Invisible diagnostics
 
-## Technical overview
+For verification only, the enhancer exposes counters at `window.__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__` (`imagesSeen`, `jobsStarted`, `cacheHits`, `cacheMisses`, `cacheWrites`, `controllersCreated`, `recognitionsStarted`, `recognitionsSucceeded`, `overlaysMounted`, `errors`) and `data-dsh-its-ocr-status` on the stock surface (`idle`, `preparing`, `recognizing`, `ready`, `empty`, `error`). These are attributes/globals, not rendered UI.
 
-- **Client entry** (`src/client/index.js` → `lib/client.js`): DSH `window.__ModuleLoader__.load` classic bundle requiring only host-provided `react`. `apply(ctx)` registers locale dictionaries, the external `dsh-image-text-select/viewer` document renderer (`priority: 'extension'`, `loading: 'bytes-complete'`, `wrap: false`) for the five raster suffixes, and its keyed body in `sidebar.right.tab.document`. It deliberately does **not** register a conversation lightbox override.
-- **Viewer** (`src/client/viewer.js`, `toolbar.js`): fork/adaptation of the MIT `VFVrPQ/dsh-preview-image@0.1.1` zoom/pan/fit/rotate/full-screen viewer, renamed into this plugin, plus the OCR state machine, status/progress UI, Retry/Copy all, cache, epoch guards, and lifecycle cleanup.
-- **Image preprocessing** (`image-preprocess.js`): the browser's displayed `<img>` handles orientation (verified with an EXIF Orientation=6 JPEG); draw to an opaque white canvas at the displayed aspect ratio; only downscale when the longest edge exceeds `MAX_OCR_DIM = 2800`; export PNG; map boxes back with separate `scaleX`/`scaleY`. Source images above 64 megapixels get a clear OCR limit error while the viewer stays usable.
-- **OCR controller** (`ocr-controller.js`): lazy single warm worker per viewer, explicit local `workerPath`, `corePath` directory, and `langPath`; `workerBlobURL:false`; `OEM.LSTM_ONLY`; `cacheMethod:'none'`; timeout 180s desktop / 300s touch; terminate+recreate on error/cancel/timeout. First pass uses Tesseract's default segmentation (strong for mixed paragraphs and slightly tilted scans); if and only if it returns no text, a per-call PSM 3 + preserve-interword-spaces override retries for simple ruled tables. The override is restored automatically.
-- **NormalizedResult v1** (`normalize-result.js`): `schemaVersion`, engine/version, languages, source hash/mime/dimensions, OCR input size/factors, confidence, lines, tokens, and full text. All bboxes are in **original displayed image pixels**. Chinese word tokens are split into per-symbol CJK spans for finer hits and cleaner copy; low-confidence punctuation-only hallucinations are dropped, but words are never hidden by confidence. Spacing uses raw engine word-boundary evidence first (so `支持 eng` and `Hi世界` are handled sensibly) with geometry as fallback.
-- **Selectable overlay** (`overlay.js`): PDF.js-style absolutely positioned transparent DOM `<span>` tokens inside the same scaled/rotated frame as the `<img>`. Each span uses the OCR token text, height-derived font size, `white-space: pre`, measured canvas text width, and `transform: scaleX(targetWidth / measuredWidth)`. Transparent separators provide selectable spaces/newlines. Native selection engine supplies the highlight (`::selection` translucent blue) and OS touch/mouse behavior; no synthetic mouse-selection hack is used.
-- **Copy** (`copy.js`): pure normalizers remove only OCR-inserted CJK spaces, keep one Latin space, retain numeric/identifier/URL punctuation and line breaks, trim outer whitespace, and never autocorrect content. A `copy` listener applies this normalization to native selections; partial-token selections are preserved from `Selection.toString()`. Copy all prefers `navigator.clipboard.writeText`, falling back to a temporary readonly textarea + `execCommand('copy')`.
-- **Host/assets** (`src/host/index.js`, `scripts/build.mjs` → `lib/index.js`, `lib/asset-manifest.js`): six bundled files with SHA-256/bytes/MIME in `assets/runtime-manifest.json`; source package versions and hashes recorded for provenance.
+Errors are visually silent. One delayed automatic retry is attempted; healthy images keep the full stock viewer. A decode failure remains the stock viewer's error. Very large images (>64 MP) keep the stock viewer intact and only skip OCR. No text-found stays visually silent.
+
+## Right-click verification details
+
+In real DSH Desktop v0.3.0:
+
+- Right-click on a transparent OCR token opened: **Copy image**, **Download**, **Save as...**, **Show in folder**.
+- Clicking **Copy image** produced the DSH "Copied" toast. Reading the Windows clipboard yielded a 1180×520 RGB PNG whose pixels were identical to `test/fixtures/demo_screenshot.png` (diff bbox `None`, mean RGB error `[0,0,0]`).
+- Clicking **Download** produced "Download complete" and `Downloads/demo_screenshot.png` with SHA-256 `e40742d2faa26306e4790cf318cd021ff0ceac03ecac72e2d794b0e660a34c02`, identical to the original fixture bytes (42,188 bytes).
+- Right-click on an uncovered stock-image area still hits the stock `<img>` directly and opens the same menu.
+
+## Supported scope and limits
+
+- **Scope:** DSH Desktop/Web right-sidebar stock image previews. Conversation-image lightboxes, inline Markdown images, PDFs, HEIC, SVG text extraction etc. are not claimed; stock behavior for them is untouched.
+- **OCR accuracy:** best on clear upright screenshots/documents in English/Simplified Chinese/mixed text. Handwriting, decorative fonts, sub-10px glyphs, extreme perspective, blur, curved/vertical text can degrade results. Existing fixtures include tables, code labels, small text, transparent PNG, EXIF-rotated JPEG, dark-mode images and an empty/no-text image. See [VERIFY.md](VERIFY.md).
+- **Not promised:** perfect OCR, exact original layout/whitespace, editing OCR text, or OCR of arbitrary user-drawn regions.
+- **Privacy:** OCR is offline/local; bundled engine/models only; no CDN, telemetry, analytics, or cloud OCR. Normalized OCR JSON is cached in IndexedDB database `dsh-image-text-select`, store `ocr-results`, limit 64. Image bytes are never cached by the plugin or sent to its asset route. OCR text is cached locally so treat sensitive screenshots accordingly.
+- **Text is untrusted:** tokens are created with DOM `textContent`, never HTML injection. Copying only happens on a user selection/keypress.
 
 ## Build, test, package
 
-From the source project root:
-
 ```powershell
 npm install
-npm run build          # lib/index.js, lib/client.js, lib/asset-manifest.js, assets/runtime/*, assets/lang/*
-npm test               # node:test pure functions + built bundle/host tests
-npm run test:e2e       # real Edge + actual OCR bundle + mouse selection/copy/cache/mobile emulation
-npm run pack:local     # rebuild, test, npm pack to dist/dsh-image-text-select-0.1.0.tgz
+npm run build       # lib/client.js (~122 KB / 124,570 bytes), lib/index.js, manifests, bundled OCR assets
+npm test            # 31 unit/bundle/host checks
+npm run test:e2e    # 21 real-Edge checks against a faithful stock DOM/gesture replica + real OCR
+npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.3.0.tgz
 ```
 
-- Generated files under `lib/`, `assets/runtime`, `assets/lang/`, `dist/`, `test-results/`, and `evidence/` are outputs and are not committed to the public repository. Source of truth is `src/`, `scripts/`, `test/`.
-- `vendor/upstream-preview-image/` is the pinned MIT reference checkout for attribution/reference; it is not shipped in the tarball. Its license and full third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `licenses/`.
-- Dev-only dependencies: `tesseract.js@7.0.0`, `tesseract.js-core@7.0.0`, `@tesseract.js-data/eng@1.0.0`, `@tesseract.js-data/chi_sim@1.0.0`, `esbuild@0.25.12`, `playwright-core@1.66.1`, `react@18.3.1`, `react-dom@18.3.1` (React only for the standalone test harness; DSH supplies the real platform React). The installed tarball contains no `node_modules`, tests, or dev harness.
-- `python scripts/make-fixtures.py` regenerates deterministic private-content-free fixtures with Pillow and Windows Segoe UI / Microsoft YaHei / Consolas fonts (requires Python + Pillow at dev time only).
+- Source of truth: `src/`, `scripts/`, `test/`. `lib/`, `dist/`, `assets/runtime/`, `assets/lang/`, `evidence/`, `test-results/` are generated/local outputs.
+- `vendor/upstream-preview-image/` is a historical reference checkout only; no v0.3.0 code imports or redistributes its viewer. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
+- The browser E2E uses `test/browser/harness.html`, a replica of the stock `ImageBody` DOM and its zoom/pan/menu facts measured from DSH 0.3.0-rc.4. It exercises real mouse/keyboard/clipboard/downloads and the actual bundled OCR worker/models. Real Desktop results are recorded in [VERIFY.md](VERIFY.md) with screenshots under `evidence/dsh-desktop-v0.3.0/` (local, not published).
 
-## Install, enable, disable, remove
+## Install / upgrade from 0.2.0
 
-Published package: **`dsh-image-text-select@0.1.0` on npm**. The self-contained package includes the built host/client bundles plus all OCR runtime/model assets. `npm run pack:local` can also produce an equivalent local `dist/dsh-image-text-select-0.1.0.tgz`.
-
-DSH manages plugins through pnpm in the selected profile. With `dsh` on PATH:
-
-```powershell
-# Install the published package into a profile:
-dsh plugin --profile desktop add dsh-image-text-select
-
-# Or install a locally built tarball:
-dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.1.0.tgz
-```
-
-Then restart DSH Desktop (or let the app's plugin manager reload). The profile `package.json` gets `dsh-image-text-select` as a local `file:` dependency and adds it to `dsh.profile.bundles`; the bundle patch inserts the host row that serves the client and assets.
-
-**Disable without removing:** turn off the `dsh-image-text-select` plugin row in DSH's plugin manager (or add `- id: dsh-image-text-select` / `disabled: true` to `$DSH_HOME\profiles\desktop\cordis.patch.yml`) and reload. With the bundle inactive, DSH's built-in image renderer handles the files again. The external registration override exists only while the client plugin is loaded; built-in alternatives remain selectable from the viewer menu even when enabled.
-
-**Uninstall:**
+The profile's dependency is upgraded from the local tarball:
 
 ```powershell
 dsh plugin --profile desktop remove dsh-image-text-select
+dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.3.0.tgz
 ```
 
-Restart DSH. Built-in preview returns immediately when the plugin is not active. The browser cache is not removed automatically; clear site data for the DSH origin or delete IndexedDB database `dsh-image-text-select` if a full local cache wipe is desired.
+Reload the renderer (Ctrl+R) or restart DSH Desktop. No core or `app.asar` modification is involved.
 
-**Rollback:** before installing into a profile, back up its `package.json`, `cordis.patch.yml`, `pnpm-lock.yaml`, and workspace/config files outside `node_modules`. To roll back, stop DSH, restore those files, and restart. Removing the package through the CLI is the preferred reversible path. Project source/dist files are independent and untouched by rollback. The live Plugins-page toggle was also exercised in a real Desktop app: off restored the native preview; on restored this viewer.
-
-Build, automated-test, and real-desktop verification results are recorded in [VERIFY.md](VERIFY.md). Local screenshot evidence is retained outside the public repository because it contains the test machine's desktop UI and local paths.
+- **Disable:** toggle `dsh-image-text-select` off in Plugins (or disable its row) and reload. Since the plugin registers no viewer, disabling simply removes the enhancer/overlay; stock remains unchanged.
+- **Uninstall:** `dsh plugin --profile desktop remove dsh-image-text-select`, then reload.
+- **Rollback:** before upgrading, back up the profile's `package.json`, `cordis.patch.yml`, and `pnpm-lock.yaml` outside the repository. To roll back, restore those files and reload, or install `dsh-image-text-select@0.2.0` with the same plugin command. v0.3.0 has no runtime dependency on 0.2.0.
+- **Cache:** normalized OCR results from v0.2.0 use the same schema/cache key and remain valid. Clear site data for DSH or delete IndexedDB `dsh-image-text-select` if a cache wipe is desired.
 
 ## License
 
-Project code: MIT. Adapted viewer portions: MIT, Copyright (c) 2026 VFVrPQ. Tesseract.js and its core: Apache-2.0. Traineddata packages: MIT as declared by their package metadata. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Project code: MIT. Tesseract.js and its core: Apache-2.0. Traineddata packages: MIT as declared by their package metadata. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE](LICENSE).

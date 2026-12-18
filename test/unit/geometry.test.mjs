@@ -1,55 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  clampScale,
-  fitScale,
-  rotatedHalfExtents,
-  clampAxis,
-  clampView,
-  zoomAround,
-  formatBytes,
-  fillTemplate,
+  clampProgress,
   computeOcrSize,
   scaleBox,
   clipTokenVertical,
 } from "../../src/client/geometry.js";
 
-test("forked scale helpers clamp and fit without enlarging", () => {
-  assert.equal(clampScale(0), 0.02);
-  assert.equal(clampScale(1e9), 16);
-  assert.equal(clampScale(Number.NaN), 0.02);
-  const stage = { w: 400, h: 300 };
-  assert.equal(fitScale("fit", { w: 100, h: 100 }, stage, 0), 1);
-  assert.equal(fitScale("fit", { w: 1000, h: 500 }, stage, 0), 0.4);
-  assert.equal(fitScale("fit-width", { w: 1000, h: 500 }, stage, 0), 0.4);
-  assert.equal(fitScale("fit", { w: 1000, h: 900 }, stage, 0), 300 / 900);
-  assert.equal(fitScale("actual", { w: 1000, h: 900 }, stage, 0), 1);
-  assert.equal(fitScale("fit", { w: 0, h: 0 }, stage, 0), 1);
-  const portrait = { w: 720, h: 1280 };
-  assert.equal(fitScale("fit", portrait, { w: 600, h: 760 }, 0, 90), 600 / 1280);
-});
-
-test("forked rotation and pan helpers", () => {
-  const upright = rotatedHalfExtents({ w: 100, h: 50 }, 1, 0);
-  assert.deepEqual([upright.hx, upright.hy], [50, 25]);
-  const sideways = rotatedHalfExtents({ w: 100, h: 50 }, 1, 90);
-  assert.ok(Math.abs(sideways.hx - 25) < 1e-9);
-  assert.ok(Math.abs(sideways.hy - 50) < 1e-9);
-  assert.equal(clampAxis(500, 300, 200), 100);
-  assert.equal(clampAxis(-500, 300, 200), -100);
-  assert.equal(clampAxis(500, 50, 200), 150);
-  const clamped = clampView({ scale: 1, x: 900, y: -900, rotation: 0 }, { w: 1000, h: 500 }, { w: 400, h: 300 });
-  assert.equal(clamped.x, 300);
-  assert.equal(clamped.y, -100);
-  const center = { x: 0, y: 0 };
-  const next = zoomAround(center, { x: 100, y: 0 }, 2, 1);
-  assert.equal(next.x, -100);
-  assert.equal(next.y, 0);
-  const back = zoomAround(next, { x: 100, y: 0 }, 1, 2);
-  assert.ok(Math.abs(back.x) < 1e-9);
-  assert.equal(formatBytes(0), "0 B");
-  assert.equal(formatBytes(1024), "1.0 KB");
-  assert.equal(fillTemplate("缩放 {percent}%", { percent: 120 }), "缩放 120%");
+test("OCR progress clamps to an integer percentage", () => {
+  assert.equal(clampProgress(42.6), 43);
+  assert.equal(clampProgress(-10), 0);
+  assert.equal(clampProgress(1000), 100);
+  assert.equal(clampProgress(Number.NaN), 0);
 });
 
 test("OCR dimensions only downscale and preserve ratio for odd sizes", () => {

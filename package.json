@@ -1,7 +1,7 @@
 {
   "name": "dsh-image-text-select",
-  "version": "0.1.0",
-  "description": "Local offline OCR text selection for right-sidebar image previews in DeepSeek Harness.",
+  "version": "0.3.0",
+  "description": "Invisible local OCR for DeepSeek Harness's stock image viewer: native selection/copy, original image gestures, and the stock right-click image menu.",
   "type": "module",
   "license": "MIT",
   "author": "intelfabs",
@@ -21,6 +21,9 @@
     "ocr",
     "tesseract",
     "text-selection",
+    "stock-viewer",
+    "clipboard",
+    "native-selection",
     "offline"
   ],
   "publishConfig": {
@@ -40,6 +43,7 @@
     "assets/build-info.json",
     "cordis.patch.yml",
     "README.md",
+    "CHANGELOG.md",
     "VERIFY.md",
     "LICENSE",
     "licenses/*",
@@ -55,7 +59,6 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
         "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]

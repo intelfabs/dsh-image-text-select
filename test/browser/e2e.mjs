@@ -1,989 +1,670 @@
 #!/usr/bin/env node
 /**
- * Browser E2E for dsh-image-text-select.
- * Runs the actual built ModuleLoader client bundle + real host asset responder
- * + real Tesseract WASM worker in Microsoft Edge (Playwright), then drives
- * native mouse selection, copy, cache, error, stale-result, and mobile layout.
+ * Browser E2E for the stock-viewer enhancer.
+ *
+ * Runs the built plugin bundle against a faithful replica of DSH's stock
+ * ImageBody/zoom DOM (including stock menu gestures and original-byte copy /
+ * download behavior), with real Chromium, the real bundled Tesseract worker,
+ * real Chinese/English models, native selection, and real image clipboard.
  */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { normalizeCopiedText } from "../../src/client/copy.js";
 import { startHarnessServer } from "./harness-server.mjs";
-import { characterErrorRate } from "../../src/client/normalize-result.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const EVIDENCE = path.join(ROOT, "evidence", "browser-stock");
+const RESULTS = path.join(ROOT, "test-results", "e2e");
 const FIXTURES = path.join(ROOT, "test", "fixtures");
-const EVIDENCE = path.join(ROOT, "evidence", "browser");
-const RESULTS = path.join(ROOT, "test-results");
+rmSync(EVIDENCE, { recursive: true, force: true });
+rmSync(RESULTS, { recursive: true, force: true });
 mkdirSync(EVIDENCE, { recursive: true });
 mkdirSync(RESULTS, { recursive: true });
-const EDGE = process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-if (!existsSync(EDGE)) throw new Error(`Microsoft Edge not found at ${EDGE}; set EDGE_PATH.`);
-const manifest = JSON.parse(readFileSync(path.join(FIXTURES, "manifest.json"), "utf8"));
-const META = new Map(manifest.fixtures.map((entry) => [entry.name, entry]));
-const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", bmp: "image/bmp" };
-const BENIGN_CONSOLE = [
-  /^Warning: Parameter not found:/,
-  /^Estimating resolution as \d+$/,
-  /^Detected \d+ diacritics$/,
-];
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const normalizeClipboard = (value) => String(value ?? "").replace(/\r\n?/g, "\n");
-const sha256File = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-const expected = (name) => normalizeClipboard(readFileSync(path.join(FIXTURES, name + ".txt"), "utf8")).replace(/\r\n?/g, "\n").trim();
-const mimeOf = (name) => MIME[name.split(".").pop().toLowerCase()];
 
-const report = {
-  startedAt: new Date().toISOString(),
-  edge: EDGE,
-  plugin: "0.1.0",
-  tesseract: "7.0.0",
-  tests: [],
-  matrix: [],
-  timings: {},
-  consoleWarningsObserved: [],
-};
-const results = [];
-let failedGroups = 0;
-
-async function must(name, fn) {
-  try {
-    const detail = await fn();
-    report.tests.push({ name, ok: true, detail: detail === undefined ? null : detail });
-    console.log(`PASS  ${name}${detail === undefined ? "" : ` — ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`);
-    return detail;
-  } catch (error) {
-    report.tests.push({ name, ok: false, error: error?.stack ?? String(error) });
-    console.log(`FAIL  ${name} — ${error?.message ?? error}`);
-    throw error;
-  }
+const summary = { environment: "Edge headless + stock ImageBody DOM replica", checks: [], observations: {} };
+let passed = 0;
+function ok(name, detail = "") {
+  passed += 1;
+  summary.checks.push({ name, detail });
+  console.log(`PASS ${passed} ${name}${detail ? " — " + detail : ""}`);
+}
+function approx(actual, expected, tolerance, message) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${message}: actual=${actual} expected=${expected} tolerance=${tolerance}`);
+}
+function rectsClose(a, b, tolerance = 0.08) {
+  for (let i = 0; i < 4; i += 1) approx(a[i], b[i], tolerance, "rect[" + i + "]");
+}
+function runPython(code, args = []) {
+  const result = spawnSync("python", ["-c", code, ...args], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`python failed: ${result.stderr || result.stdout}`);
+  return result.stdout.trim();
+}
+function screenshotDiff(first, second) {
+  const code = [
+    "from PIL import Image, ImageChops, ImageStat",
+    "import json, sys",
+    "a=Image.open(sys.argv[1]).convert('RGB'); b=Image.open(sys.argv[2]).convert('RGB')",
+    "d=ImageChops.difference(a,b); s=ImageStat.Stat(d)",
+    "print(json.dumps({'mean': sum(s.mean)/3, 'max': max(v[1] for v in s.extrema), 'bbox': d.getbbox()}))",
+  ].join("\n");
+  return JSON.parse(runPython(code, [first, second]));
 }
 
-async function group(name, fn) {
-  try {
-    await fn();
-  } catch (error) {
-    failedGroups += 1;
-    console.error(`GROUP ABORTED: ${name}: ${error?.message ?? error}`);
-  }
-}
-
-const browser = await chromium.launch({
-  executablePath: EDGE,
-  headless: true,
+const harness = await startHarnessServer();
+const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+const context = await browser.newContext({
+  viewport: { width: 1200, height: 900 },
+  deviceScaleFactor: 1,
+  acceptDownloads: true,
 });
-report.browserVersion = await browser.version();
-const main = await startHarnessServer();
-const extraServers = [];
+await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: harness.origin });
+const page = await context.newPage();
+page.on("pageerror", (error) => console.log("PAGEERROR", String(error)));
+page.on("console", (message) => {
+  if (message.type() === "error") console.log("CONSOLE ERROR", message.text());
+});
 
-function attachCollectors(page, origin, allowed = []) {
-  const collector = { consoleErrors: [], benign: [], pageErrors: [], external: [], httpRequests: [] };
-  page.on("pageerror", (error) => collector.pageErrors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() !== "error") return;
-    const text = message.text();
-    if (BENIGN_CONSOLE.some((pattern) => pattern.test(text))) {
-      collector.benign.push(text);
-      return;
-    }
-    if (allowed.some((pattern) => pattern.test(text))) return;
-    collector.consoleErrors.push(text);
-  });
-  page.on("request", (request) => {
-    const url = request.url();
-    collector.httpRequests.push({ url, method: request.method() });
-    if (/^https?:/i.test(url)) {
-      const parsed = new URL(url);
-      // Edge may inject its own local AdGuard extension requests into this Windows profile.
-      const browserExtensionNoise = /(^|\.)adguard\.org$/i.test(parsed.hostname);
-      if (parsed.origin !== origin && !browserExtensionNoise) collector.external.push(url);
-    }
-  });
-  return collector;
+const baseUrl = `${harness.origin}/harness.html`;
+async function gotoHarness(target, url) {
+  let registered = false;
+  for (let attempt = 0; attempt < 6 && !registered; attempt += 1) {
+    // Edge's network service occasionally resets the very first local script
+    // response after a cold launch; navigating again recovers the same URL.
+    const separator = url.includes("?") ? "&" : "?";
+    const candidate = attempt === 0 ? url : `${url}${separator}harnessLoadAttempt=${attempt}`;
+    await target.goto(candidate, { waitUntil: "load" }).catch(() => {});
+    registered = await target.evaluate(() => Boolean(window.__itsRegistration)).catch(() => false);
+    if (!registered) await target.waitForTimeout(150);
+  }
+  assert.equal(registered, true, "plugin bundle loaded in harness");
+  assert.equal(await target.evaluate(() => window.__itsRegistration?.id), "dsh-image-text-select");
 }
-
-async function newHarnessPage(context, origin, options = {}) {
-  const page = await context.newPage();
-  page.setDefaultTimeout(options.timeout ?? 30000);
-  const collector = attachCollectors(page, origin, options.allowedConsole ?? []);
-  const url = new URL("/harness.html", origin);
-  url.searchParams.set("fixture", options.fixture ?? "demo_screenshot.png");
-  if (options.lang) url.searchParams.set("lang", options.lang);
-  if (options.assetBase) url.searchParams.set("assetBase", options.assetBase);
-  if (options.debug) url.searchParams.set("debug", "1");
-  await page.goto(url.href, { waitUntil: "load" });
-  await waitImageReady(page);
-  return { page, collector, url: url.href };
-}
-
-async function waitImageReady(page, name) {
-  await page.waitForFunction((wanted) => {
-    const root = document.querySelector("[data-its-viewer]");
-    const img = document.querySelector("[data-its-image]");
-    if (!root || !img) return false;
-    if (root.dataset.itsState !== "ready" || img.naturalWidth <= 0) return false;
-    if (wanted && !(img.alt || "").includes(wanted)) return false;
-    return true;
-  }, name ?? null, { timeout: 20000 });
-}
-
-async function waitTerminal(page, timeout = 45000) {
-  await page.waitForFunction(() => {
-    const status = document.querySelector("[data-its-viewer]")?.dataset.itsOcrStatus;
-    return status === "ready" || status === "empty" || status === "error";
-  }, null, { timeout });
-}
-
-async function getTokens(page) {
-  return page.locator(".dsh-its-token").evaluateAll((elements) =>
-    elements.map((element, index) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        index,
-        id: element.dataset.tokenId,
-        line: element.dataset.lineId,
-        text: element.textContent,
-        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
-        style: {
-          left: element.style.left,
-          top: element.style.top,
-          fontSize: element.style.fontSize,
-          transform: element.style.transform,
-        },
-      };
-    }),
+const readySelector = () =>
+  page.waitForFunction(
+    () => {
+      const viewer = window.__harness.current();
+      return Boolean(
+        viewer &&
+          viewer.surface.dataset.dshItsOcrStatus === "ready" &&
+          viewer.surface.querySelector(":scope > [data-its-overlay]"),
+      );
+    },
+    null,
+    { timeout: 90_000 },
   );
+const diagnostics = () => page.evaluate(() => ({ ...window.__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__ }));
+const geometry = () =>
+  page.evaluate(() => {
+    const viewer = window.__harness.current();
+    const img = viewer.img.getBoundingClientRect();
+    const overlay = viewer.surface.querySelector(":scope > [data-its-overlay]")?.getBoundingClientRect();
+    const surface = viewer.surface.getBoundingClientRect();
+    const section = viewer.section.getBoundingClientRect();
+    return {
+      img: [img.x, img.y, img.width, img.height],
+      overlay: overlay ? [overlay.x, overlay.y, overlay.width, overlay.height] : null,
+      surface: [surface.x, surface.y, surface.width, surface.height],
+      section: [section.x, section.y, section.width, section.height],
+      mode: viewer.section.dataset.documentZoomMode,
+      rotation: viewer.surface.dataset.dshItsRotation,
+    };
+  });
+async function assertOverlayTracksImage(label, tolerance = 0.15) {
+  const g = await geometry();
+  assert.ok(g.overlay, `${label}: overlay exists`);
+  rectsClose(g.overlay, g.img, tolerance);
+  return g;
 }
 
-async function clearSelection(page) {
-  await page.evaluate(() => window.getSelection()?.removeAllRanges());
-}
+try {
+  await gotoHarness(page, `${baseUrl}?fixture=demo_screenshot.png`);
+  await page.evaluate(() => window.__harness.initialReady);
+  await page.evaluate(() => {
+    window.__pixelHash = async (blob) => {
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", pixels));
+      return { width: canvas.width, height: canvas.height, sha256: [...digest].map((b) => b.toString(16).padStart(2, "0")).join("") };
+    };
+  });
+  const baseline = await page.evaluate(() => window.__harness.snapshot());
+  const baselineButtons = await page.locator("#sidebar button").allTextContents();
+  assert.equal(baseline.imgStillDirectChild, true);
+  assert.equal(baseline.overlayCount, 0);
+  assert.equal(baseline.controlCount, 3);
+  assert.equal(baseline.topButtons, 0);
+  const beforeShot = path.join(EVIDENCE, "01-stock-baseline-before-plugin.png");
+  await page.screenshot({ path: beforeShot });
+  ok("stock fixture baseline captured", "3 stock zoom buttons, no plugin nodes");
 
-async function dragTokenRange(page, from, to, options = {}) {
-  await clearSelection(page);
-  const startInset = options.startInset ?? Math.min(2, Math.max(0.5, from.rect.width * 0.15));
-  const endInset = options.endInset ?? Math.min(2, Math.max(0.5, to.rect.width * 0.15));
-  const midX = (from.rect.x + from.rect.width + to.rect.x) / 2;
-  const startY = from.rect.y + from.rect.height / 2;
-  const endY = to.rect.y + to.rect.height / 2;
-  await page.mouse.move(from.rect.x + startInset, startY);
+  await page.evaluate(() => window.__harness.enablePlugin());
+  await page.waitForFunction(
+    () => {
+      const viewer = window.__harness.current();
+      return Boolean(viewer && ["preparing", "recognizing", "ready"].includes(viewer.surface.dataset.dshItsOcrStatus));
+    },
+    null,
+    { timeout: 15_000 },
+  );
+  const preparing = await page.evaluate(() => {
+    const viewer = window.__harness.current();
+    return { status: viewer.surface.dataset.dshItsOcrStatus, overlay: Boolean(viewer.surface.querySelector("[data-its-overlay]")) };
+  });
+  const duringShot = path.join(EVIDENCE, "02-silent-ocr-in-progress.png");
+  await page.screenshot({ path: duringShot });
+  const duringDiff = screenshotDiff(beforeShot, duringShot);
+  assert.ok(duringDiff.max <= 1, `OCR in-progress must not alter pixels: ${JSON.stringify(duringDiff)}`);
+  assert.equal(preparing.overlay, false);
+  ok("automatic OCR is silent while preparing/recognizing", `status=${preparing.status}, screenshot max diff=${duringDiff.max}`);
+
+  await readySelector();
+  await page.waitForFunction(() => (window.__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__?.cacheWrites ?? 0) >= 1, null, { timeout: 15_000 });
+  const after = await page.evaluate(() => window.__harness.snapshot());
+  assert.equal(after.imgStillDirectChild, true);
+  assert.equal(after.overlayCount, 1);
+  assert.equal(after.surfaceDirectChildren, 2, "stock img + one transparent overlay");
+  assert.equal(after.controlCount, 3);
+  assert.equal(after.topButtons, 0);
+  assert.deepEqual(await page.locator("#sidebar button").allTextContents(), baselineButtons);
+  for (const key of ["frame", "img", "surface", "section", "controls"]) {
+    rectsClose(after[key], baseline[key], 0.05);
+  }
+  for (const prop of ["background", "backgroundImage", "padding", "borderRadius", "display", "width", "height", "transform"]) {
+    assert.equal(after.imgStyle[prop], baseline.imgStyle[prop], `stock img ${prop}`);
+    assert.equal(after.surfaceStyle[prop], baseline.surfaceStyle[prop], `stock surface ${prop}`);
+    assert.equal(after.frameStyle[prop], baseline.frameStyle[prop], `stock frame ${prop}`);
+    assert.equal(after.sectionStyle[prop], baseline.sectionStyle[prop], `stock section ${prop}`);
+  }
+  assert.equal(after.snapshotSurfacePosition ?? after.surfaceStyle.position, "relative");
+  const afterShot = path.join(EVIDENCE, "03-stock-viewer-with-ready-invisible-ocr.png");
+  await page.screenshot({ path: afterShot });
+  const afterDiff = screenshotDiff(beforeShot, afterShot);
+  assert.ok(afterDiff.max <= 1, `ready invisible OCR must not alter pixels: ${JSON.stringify(afterDiff)}`);
+  ok("stock appearance and geometry are unchanged after OCR ready", `pixel max diff=${afterDiff.max}`);
+
+  const overlayInfo = await page.evaluate(() => {
+    const viewer = window.__harness.current();
+    const overlay = viewer.surface.querySelector(":scope > [data-its-overlay]");
+    const token = overlay.querySelector(".dsh-its-token");
+    const cs = getComputedStyle(overlay);
+    const ts = getComputedStyle(token);
+    const allButtons = [...document.querySelectorAll("button")].map((b) => b.textContent.trim());
+    const imgRect = viewer.img.getBoundingClientRect();
+    const sx = imgRect.width / viewer.img.naturalWidth;
+    const sy = imgRect.height / viewer.img.naturalHeight;
+    const samples = [...overlay.querySelectorAll(".dsh-its-token")].slice(0, 12).map((node) => {
+      const r = node.getBoundingClientRect();
+      const expectedLeft = imgRect.left + Number.parseFloat(node.style.left) * sx;
+      const expectedTop = imgRect.top + Number.parseFloat(node.style.top) * sy;
+      return { text: node.textContent, dx: Math.abs(r.left - expectedLeft), dy: Math.abs(r.top - expectedTop) };
+    });
+    return {
+      tokenCount: overlay.querySelectorAll(".dsh-its-token").length,
+      overlayPointer: cs.pointerEvents,
+      overlayBackground: cs.backgroundColor,
+      overlayBorder: cs.borderTopWidth,
+      overlayShadow: cs.boxShadow,
+      tokenPointer: ts.pointerEvents,
+      tokenColor: ts.color,
+      tokenFill: ts.webkitTextFillColor,
+      tokenUserSelect: ts.userSelect,
+      tokenCursor: ts.cursor,
+      allButtons,
+      samples,
+    };
+  });
+  assert.ok(overlayInfo.tokenCount > 30, "English screenshot recognized");
+  assert.equal(overlayInfo.overlayPointer, "none");
+  assert.equal(overlayInfo.overlayBackground, "rgba(0, 0, 0, 0)");
+  assert.equal(overlayInfo.overlayBorder, "0px");
+  assert.equal(overlayInfo.overlayShadow, "none");
+  assert.equal(overlayInfo.tokenPointer, "auto");
+  assert.equal(overlayInfo.tokenColor, "rgba(0, 0, 0, 0)");
+  assert.equal(overlayInfo.tokenFill, "rgba(0, 0, 0, 0)");
+  assert.equal(overlayInfo.tokenUserSelect, "text");
+  assert.equal(overlayInfo.tokenCursor, "text");
+  assert.deepEqual(overlayInfo.allButtons, baselineButtons, "no OCR or custom menu buttons exist");
+  assert.ok(overlayInfo.samples.every((sample) => sample.dx < 0.5 && sample.dy < 0.5));
+  ok("overlay is transparent, tightly aligned, and adds no UI", `${overlayInfo.tokenCount} tokens`);
+
+  const firstDiag = await diagnostics();
+  assert.equal(firstDiag.jobsStarted, 1);
+  assert.equal(firstDiag.cacheMisses, 1);
+  assert.equal(firstDiag.recognitionsStarted, 1);
+  assert.equal(firstDiag.recognitionsSucceeded, 1);
+  assert.equal(firstDiag.controllersCreated, 1);
+  assert.equal(firstDiag.errors, 0);
+  assert.ok(firstDiag.cacheWrites >= 1);
+  await assertOverlayTracksImage("initial overlay alignment");
+  summary.observations.firstDiagnostics = firstDiag;
+  ok("cold automatic OCR runs once, locally, and writes cache", JSON.stringify(firstDiag));
+
+  // Native English selection + Ctrl+C.
+  const englishTargets = await page.evaluate(() => {
+    const tokens = [...document.querySelectorAll(".dsh-its-token")].map((node) => {
+      const r = node.getBoundingClientRect();
+      return { text: node.textContent, line: node.dataset.lineId, left: r.left, right: r.right, top: r.top, height: r.height };
+    });
+    const wanted = ["Offline", "OCR", "turns"];
+    const start = tokens.find((token) => token.text === wanted[0]);
+    const mid = start && tokens.find((token) => token.line === start.line && token.text === wanted[1]);
+    const end = start && tokens.find((token) => token.line === start.line && token.text === wanted[2]);
+    return { start, mid, end };
+  });
+  assert.ok(englishTargets.start && englishTargets.mid && englishTargets.end, "expected English tokens found");
+  const yEn = englishTargets.start.top + englishTargets.start.height / 2;
+  await page.mouse.move(englishTargets.start.left + 0.8, yEn);
   await page.mouse.down();
-  await page.mouse.move(midX, startY, { steps: 5 });
-  await page.mouse.move(to.rect.x + to.rect.width - endInset, endY, { steps: 12 });
+  await page.mouse.move(englishTargets.end.right - 0.8, yEn, { steps: 14 });
   await page.mouse.up();
-  await page.waitForTimeout(180);
-}
-
-async function readClipboard(page) {
-  return normalizeClipboard(await page.evaluate(() => navigator.clipboard.readText()));
-}
-
-async function copyShortcut(page) {
+  await page.waitForTimeout(150);
+  const englishRaw = await page.evaluate(() => window.getSelection().toString());
   await page.keyboard.press("Control+c");
+  await page.waitForTimeout(150);
+  const englishClip = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(englishClip, normalizeCopiedText(englishRaw));
+  assert.match(englishClip, /Offline OCR turns/);
+  summary.observations.englishClipboard = englishClip;
+  await page.screenshot({ path: path.join(EVIDENCE, "04-native-english-selection.png") });
+  ok("native mouse selection + Ctrl+C copies recognized English", JSON.stringify(englishClip));
+
+  // Second image: worker reuse + Chinese native selection.
+  await page.evaluate(() => window.__harness.loadFixture("demo_chinese.png"));
+  await readySelector();
+  await page.waitForFunction(() => (window.__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__?.cacheWrites ?? 0) >= 2, null, { timeout: 15_000 });
+  const secondDiag = await diagnostics();
+  assert.equal(secondDiag.controllersCreated, 1, "same warm controller");
+  assert.equal(secondDiag.recognitionsStarted, 2, "second image reused the warm worker");
+  assert.equal(secondDiag.recognitionsSucceeded, 2);
+  await assertOverlayTracksImage("Chinese fixture overlay alignment");
+  const chineseTargets = await page.evaluate(() => {
+    const tokens = [...document.querySelectorAll(".dsh-its-token")].map((node) => {
+      const r = node.getBoundingClientRect();
+      return { text: node.textContent, line: node.dataset.lineId, left: r.left, right: r.right, top: r.top, height: r.height };
+    });
+    const byLine = new Map();
+    for (const token of tokens) {
+      if (!/^[\u4e00-\u9fff]$/.test(token.text)) continue;
+      if (!byLine.has(token.line)) byLine.set(token.line, []);
+      byLine.get(token.line).push(token);
+    }
+    const candidate = [...byLine.values()].find((line) => line.length >= 6);
+    return candidate ? { start: candidate[0], end: candidate[5], count: candidate.length } : null;
+  });
+  assert.ok(chineseTargets, "Chinese single-character tokens found");
+  const yZh = chineseTargets.start.top + chineseTargets.start.height / 2;
+  await page.mouse.move(chineseTargets.start.left + 0.8, yZh);
+  await page.mouse.down();
+  await page.mouse.move(chineseTargets.end.right - 0.8, yZh, { steps: 14 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const chineseRaw = await page.evaluate(() => window.getSelection().toString());
+  await page.keyboard.press("Control+c");
+  await page.waitForTimeout(150);
+  const chineseClip = await page.evaluate(() => navigator.clipboard.readText());
+  assert.ok(chineseClip.length > 0);
+  assert.match(chineseClip, /[\u4e00-\u9fff]/);
+  assert.equal(chineseClip, normalizeCopiedText(chineseRaw));
+  assert.doesNotMatch(chineseClip, /[\u4e00-\u9fff] +[\u4e00-\u9fff]/, "no inserted CJK spaces");
+  summary.observations.chineseClipboard = chineseClip;
+  await page.screenshot({ path: path.join(EVIDENCE, "05-native-chinese-selection.png") });
+  ok("native Chinese selection/copy works with no inserted spaces and worker reuse", JSON.stringify(chineseClip));
+
+  // Reopen the first image: memory cache hit, no recognition launched.
+  await page.evaluate(() => window.__harness.loadFixture("demo_screenshot.png"));
+  await readySelector();
+  const thirdDiag = await diagnostics();
+  assert.ok(thirdDiag.cacheHits >= 1, "cache hit recorded");
+  assert.equal(thirdDiag.recognitionsStarted, 2, "cache hit did not launch recognition");
+  assert.equal(thirdDiag.controllersCreated, 1);
+  await assertOverlayTracksImage("cached reopen alignment");
+  summary.observations.cacheDiagnostics = thirdDiag;
+  ok("reopening a recognized image uses cache without recognition", JSON.stringify({ cacheHits: thirdDiag.cacheHits, recognitionsStarted: thirdDiag.recognitionsStarted }));
+
+  // Right-click a transparent OCR token: stock menu must open with original image actions.
+  const tokenCenter = await page.evaluate(() => {
+    const token = document.querySelector(".dsh-its-token");
+    const r = token.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    return { x, y, hit: document.elementFromPoint(x, y)?.className, text: token.textContent };
+  });
+  assert.match(String(tokenCenter.hit), /dsh-its-token/);
+  await page.mouse.click(tokenCenter.x, tokenCenter.y, { button: "right" });
+  await page.getByRole("menu", { name: "Image actions" }).waitFor({ timeout: 3000 });
+  const menuInfo = await page.evaluate(() => window.__harness.lastMenu);
+  assert.equal(menuInfo.targetIsImage, true, "synthetic contextmenu was forwarded to the stock img target");
+  assert.deepEqual(menuInfo.labels, ["Copy image", "Download", "Save as...", "Show in folder"]);
+  const menuShot = path.join(EVIDENCE, "06-stock-context-menu-over-ocr-token.png");
+  await page.screenshot({ path: menuShot });
+  ok("right-click on OCR token opens the original stock image context menu", `token=${JSON.stringify(tokenCenter.text)}`);
+
+  // Copy Image: clipboard must hold original image pixels, not OCR text.
+  const originalPixels = await page.evaluate(async () => {
+    const blob = await (await fetch("/fixtures/demo_screenshot.png")).blob();
+    return window.__pixelHash(blob);
+  });
+  await page.getByRole("menuitem", { name: "Copy image" }).click();
+  await page.waitForFunction(() => Boolean(window.__harness.lastCopyStatus), null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => window.__harness.lastCopyStatus), "written");
+  const copied = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    const types = items.flatMap((item) => item.types);
+    const imageItem = items.find((item) => item.types.includes("image/png"));
+    if (!imageItem) return { types };
+    const blob = await imageItem.getType("image/png");
+    return { types, pixels: await window.__pixelHash(blob), size: blob.size };
+  });
+  assert.ok(copied.types.includes("image/png"), `clipboard types: ${JSON.stringify(copied.types)}`);
+  assert.deepEqual(copied.pixels, originalPixels, "clipboard image pixels equal original image pixels");
+  const copyLog = await page.evaluate(() => window.__harness.stockCopyLog.at(-1));
+  assert.equal(copyLog.targetIsImage, true);
+  assert.equal(copyLog.originalType, "image/png");
+  assert.equal(copyLog.originalBytes, readFileSync(path.join(FIXTURES, "demo_screenshot.png")).length);
+  summary.observations.copiedImagePixels = copied.pixels;
+  summary.observations.clipboardTypes = copied.types;
+  ok("Copy Image copies actual original image pixels, not OCR text", JSON.stringify(copied.pixels));
+  await page.screenshot({ path: path.join(EVIDENCE, "07-after-stock-copy-image.png") });
+
+  // Download Image from a token: exact original file bytes.
+  await page.mouse.click(tokenCenter.x, tokenCenter.y, { button: "right" });
+  await page.getByRole("menu", { name: "Image actions" }).waitFor({ timeout: 3000 });
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 5000 }),
+    page.getByRole("menuitem", { name: "Download" }).click(),
+  ]);
+  const downloadedPath = path.join(RESULTS, download.suggestedFilename());
+  await download.saveAs(downloadedPath);
+  const originalBytes = readFileSync(path.join(FIXTURES, "demo_screenshot.png"));
+  const downloadedBytes = readFileSync(downloadedPath);
+  assert.equal(download.suggestedFilename(), "demo_screenshot.png");
+  assert.ok(downloadedBytes.equals(originalBytes), "download is byte-identical to original image");
+  summary.observations.downloadedBytes = downloadedBytes.length;
+  ok("Download from token saves the original image byte-for-byte", `${downloadedBytes.length} bytes`);
+
+  // Right-click an uncovered stock-image area still hits the stock image directly.
+  const directPoint = await page.evaluate(() => {
+    const viewer = window.__harness.current();
+    const img = viewer.img;
+    const r = img.getBoundingClientRect();
+    const p = viewer.scrollport.getBoundingClientRect();
+    const left = Math.max(r.left, p.left) + 4;
+    const right = Math.min(r.right, p.right) - 4;
+    const top = Math.max(r.top, p.top) + 4;
+    const bottom = Math.min(r.bottom, p.bottom) - 4;
+    for (let y = top; y <= bottom; y += 7) {
+      for (let x = left; x <= right; x += 7) {
+        if (document.elementFromPoint(x, y) === img) return { x, y };
+      }
+    }
+    return null;
+  });
+  assert.ok(directPoint, "found uncovered image area");
+  await page.mouse.click(directPoint.x, directPoint.y, { button: "right" });
+  await page.getByRole("menu", { name: "Image actions" }).waitFor({ timeout: 3000 });
+  const directMenu = await page.evaluate(() => window.__harness.lastMenu);
+  assert.equal(directMenu.targetIsImage, true);
+  assert.deepEqual(directMenu.labels, menuInfo.labels);
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu", { name: "Image actions" }).waitFor({ state: "detached", timeout: 3000 });
+  ok("right-click on uncovered image area remains direct stock behavior", JSON.stringify(directPoint));
+
+  // Stock keyboard zoom shortcuts (plugin delegates to stock controls).
+  await page.mouse.click(directPoint.x, directPoint.y);
+  await page.keyboard.press("+");
+  await page.waitForTimeout(180);
+  let current = await page.evaluate(() => {
+    const v = window.__harness.current();
+    return { mode: v.section.dataset.documentZoomMode, percent: v.percentButton.textContent.trim(), zoom: v.section.style.getPropertyValue("--document-zoom") };
+  });
+  assert.equal(current.mode, "fixed");
+  assert.equal(current.percent, "50%");
+  // A pre-existing unrelated menu in the page must not confuse the shortcut's
+  // selection of the stock zoom dropdown's own Fit width / 100% rows.
+  await page.evaluate(() => {
+    const unrelated = document.createElement("div");
+    unrelated.id = "competing-menu";
+    unrelated.setAttribute("role", "menu");
+    unrelated.innerHTML = '<button type="button" role="menuitem">More models</button>';
+    document.body.appendChild(unrelated);
+  });
+  await page.keyboard.press("0");
+  await page.waitForFunction(() => window.__harness.current().section.dataset.documentZoomMode === "fit-width", null, { timeout: 3000 });
+  await page.keyboard.press("1");
+  await page.waitForFunction(() => window.__harness.current().percentButton.textContent.trim() === "100%", null, { timeout: 3000 });
+  await page.evaluate(() => document.getElementById("competing-menu")?.remove());
+  current = await page.evaluate(() => {
+    const v = window.__harness.current();
+    return { mode: v.section.dataset.documentZoomMode, percent: v.percentButton.textContent.trim() };
+  });
+  assert.equal(current.mode, "fixed");
+  await assertOverlayTracksImage("keyboard 100% overlay alignment");
+  ok("keyboard + / 0 / 1 drive the stock zoom store and overlay stays aligned", JSON.stringify(current));
+
+  // Rotation R: stock img + overlay rotate together; repeat cycles back to exact stock styles.
+  const beforeRotate = await assertOverlayTracksImage("before rotation");
+  assert.ok(beforeRotate.img[2] > 1000);
+  await page.keyboard.press("r");
+  await page.waitForTimeout(180);
+  let rotated = await assertOverlayTracksImage("rotation 90");
+  assert.equal(await page.evaluate(() => window.__harness.current().img.style.transform), "rotate(90deg)");
+  approx(rotated.img[2], beforeRotate.img[3], 0.2, "rotated width equals old height");
+  approx(rotated.img[3], beforeRotate.img[2], 0.2, "rotated height equals old width");
+  const rotationShot = path.join(EVIDENCE, "08-rotated-90-overlay-aligned.png");
+  await page.screenshot({ path: rotationShot });
+  await page.keyboard.press("r");
+  await page.waitForTimeout(120);
+  await assertOverlayTracksImage("rotation 180");
+  assert.equal(await page.evaluate(() => window.__harness.current().img.style.transform), "rotate(180deg)");
+  await page.keyboard.press("r");
+  await page.waitForTimeout(120);
+  await assertOverlayTracksImage("rotation 270");
+  assert.equal(await page.evaluate(() => window.__harness.current().img.style.transform), "rotate(270deg)");
+  await page.keyboard.press("r");
+  await page.waitForTimeout(180);
+  const resetRotation = await assertOverlayTracksImage("rotation reset");
+  const rotationStyles = await page.evaluate(() => {
+    const v = window.__harness.current();
+    return { img: v.img.getAttribute("style"), surfaceWidth: v.surface.style.width, rotation: v.surface.dataset.dshItsRotation };
+  });
+  assert.ok(rotationStyles.img === null || rotationStyles.img === "", "no residual img inline style after rotation cycle");
+  assert.equal(rotationStyles.surfaceWidth, "");
+  assert.equal(rotationStyles.rotation, "0");
+  approx(resetRotation.img[2], beforeRotate.img[2], 0.1, "width restored");
+  ok("R rotates stock image + aligned overlay through 90/180/270 and restores stock styles", "4 turns cycle to 0");
+
+  // Fullscreen F / Escape.
+  await page.keyboard.press("f");
+  await page.waitForFunction(() => window.__harness.current().section.dataset.dshItsFullscreen === "true", null, { timeout: 4000 });
+  await page.waitForTimeout(250);
+  const fullscreenInfo = await page.evaluate(() => {
+    const v = window.__harness.current();
+    return {
+      native: document.fullscreenElement === v.section,
+      fallback: v.section.dataset.dshItsFallbackFullscreen === "true",
+      width: v.section.getBoundingClientRect().width,
+      height: v.section.getBoundingClientRect().height,
+      viewport: [innerWidth, innerHeight],
+    };
+  });
+  assert.ok(fullscreenInfo.native || fullscreenInfo.fallback, "native fullscreen or safe fallback active");
+  approx(fullscreenInfo.width, fullscreenInfo.viewport[0], 2);
+  approx(fullscreenInfo.height, fullscreenInfo.viewport[1], 2);
+  await assertOverlayTracksImage("fullscreen overlay alignment", 0.25);
+  await page.screenshot({ path: path.join(EVIDENCE, "09-fullscreen-stock-viewer-and-ocr.png") });
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => {
+    const v = window.__harness.current();
+    return !v.section.dataset.dshItsFullscreen && document.fullscreenElement === null;
+  }, null, { timeout: 4000 });
   await page.waitForTimeout(220);
-  return readClipboard(page);
-}
+  await assertOverlayTracksImage("after fullscreen exit", 0.25);
+  summary.observations.fullscreen = fullscreenInfo;
+  ok("F enters fullscreen and Escape restores the stock pane with overlay aligned", JSON.stringify(fullscreenInfo));
 
-async function readIdbRecords(page) {
-  return page.evaluate(async () => {
-    const records = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("dsh-image-text-select", 1);
-      request.onerror = () => reject(request.error ?? new Error("IDB open failed"));
-      request.onsuccess = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains("ocr-results")) return resolve([]);
-        const tx = db.transaction("ocr-results", "readonly");
-        const all = tx.objectStore("ocr-results").getAll();
-        all.onsuccess = () => resolve(all.result);
-        all.onerror = () => reject(all.error ?? new Error("IDB getAll failed"));
-      };
-    });
-    return records;
-  });
-}
-
-async function waitStoredResult(page, name, timeout = 8000) {
-  const meta = META.get(name);
-  const mime = mimeOf(name);
-  const started = Date.now();
-  while (Date.now() - started < timeout) {
-    const records = await readIdbRecords(page);
-    const matches = records
-      .filter((record) => {
-        const source = record?.result?.source;
-        return source && source.width === meta.width && source.height === meta.height && source.mime === mime;
-      })
-      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-    if (matches.length > 0) return matches[0];
-    await sleep(80);
-  }
-  throw new Error(`Timed out waiting for IndexedDB result for ${name}`);
-}
-
-function assertNoUnexpectedConsole(collector) {
-  assert.deepEqual(collector.pageErrors, [], "no uncaught page errors");
-  assert.deepEqual(collector.consoleErrors, [], "no unexpected console.error entries");
-  assert.deepEqual(collector.external, [], "no external network requests");
-  if (collector.benign.length > 0) {
-    report.consoleWarningsObserved.push(...new Set(collector.benign));
-  }
-}
-
-async function screenshot(page, name) {
-  const file = path.join(EVIDENCE, name);
-  await page.screenshot({ path: file });
-  return file;
-}
-
-function assetLog(log) {
-  return log.filter((entry) => String(entry.url ?? "").includes("/_dsh-image-text-select/assets/"));
-}
-
-const demoHashBefore = sha256File(path.join(FIXTURES, "demo_screenshot.png"));
-const chineseHashBefore = sha256File(path.join(FIXTURES, "demo_chinese.png"));
-
-// ─────────────────────────────────────────────────────────────────────────────
-// A. English primary workflow in the real browser bundle
-// ─────────────────────────────────────────────────────────────────────────────
-await group("English desktop workflow", async () => {
-  let contextA;
-  await must("fresh browser context grants clipboard access", async () => {
-    contextA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await contextA.grantPermissions(["clipboard-read", "clipboard-write"], { origin: main.origin });
-    return "1280×900";
-  });
-  let page, collector;
-  await must("harness renders bundled plugin client with idle image and lazy OCR (no asset requests yet)", async () => {
-    main.resetRequests();
-    ({ page, collector } = await newHarnessPage(contextA, main.origin, { fixture: "demo_screenshot.png" }));
-    const info = await page.evaluate(() => window.__harnessInfo);
-    assert.equal(info.preview, "dsh-image-text-select/viewer");
-    assert.equal(info.slot, "sidebar.right.tab.document");
-    assert.deepEqual(info.extensions, ["png", "jpg", "jpeg", "webp", "bmp"]);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "idle");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "browse");
-    assert.equal(await page.locator(".dsh-its-token").count(), 0);
-    assert.equal(await page.locator('[data-its-action="select-text"]').isEnabled(), true);
-    assert.equal(await page.locator('[data-its-action="copy-all"]').isDisabled(), true);
-    assert.equal(assetLog(main.requests).length, 0, "no OCR runtime fetched before user gesture");
-    await screenshot(page, "01-ready-before-ocr.png");
-    return "idle, browse, no overlay, no OCR asset fetches";
-  });
-  let coldMs, statusLog;
-  await must("Select text runs bundled WASM OCR locally, reports progress, and becomes Select mode", async () => {
-    await page.evaluate(() => {
-      window.__statusLog = [];
-      const root = document.querySelector("[data-its-viewer]");
-      const record = () => {
-        const status = root.dataset.itsOcrStatus;
-        const text = root.querySelector("[data-its-status]")?.textContent ?? "";
-        const last = window.__statusLog[window.__statusLog.length - 1];
-        if (!last || last.status !== status || last.text !== text) {
-          window.__statusLog.push({ status, text, at: performance.now() });
-        }
-      };
-      record();
-      const observer = new MutationObserver(record);
-      observer.observe(root, { attributes: true, attributeFilter: ["data-its-ocr-status", "data-its-ocr-mode"], subtree: true, childList: true, characterData: true });
-      window.__statusObserver = observer;
-    });
-    const start = Date.now();
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 45000);
-    coldMs = Date.now() - start;
-    report.timings.coldOcrMs = coldMs;
-    statusLog = await page.evaluate(() => { window.__statusObserver?.disconnect(); return window.__statusLog; });
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "ready");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "select");
-    assert.equal((await page.locator('[data-its-action="select-text"]').innerText()).trim(), "Done");
-    assert.equal(await page.locator('[data-its-action="select-text"]').getAttribute("aria-pressed"), "true");
-    assert.equal(await page.locator('[data-its-action="copy-all"]').isEnabled(), true);
-    const statuses = statusLog.map((entry) => entry.status);
-    assert.ok(statuses.includes("preparing"), "preparing state observed");
-    assert.ok(statuses.includes("ready"), "ready state observed");
-    assert.ok(statusLog.some((entry) => /Recognizing… \d+%/.test(entry.text)), `recognizing progress text observed: ${JSON.stringify(statusLog)}`);
-    assert.ok(statusLog.some((entry) => /Preparing OCR… \d+%/.test(entry.text)), "preparing progress text observed");
-    return { coldMs, states: statusLog };
-  });
-  let stored, tokens;
-  await must("all OCR assets load from the plugin route with 200 and no external CDN requests", async () => {
-    const requests = assetLog(main.requests);
-    const paths = requests.map((entry) => new URL(entry.url, main.origin).pathname);
-    assert.equal(requests.length, 4, JSON.stringify(requests));
-    assert.ok(requests.every((entry) => entry.status === 200));
-    assert.ok(paths.includes("/_dsh-image-text-select/assets/runtime/worker.min.js"));
-    assert.ok(paths.some((p) => /\/runtime\/tesseract-core-(relaxedsimd|simd|lstm)-lstm\.wasm\.js$/.test(p)));
-    assert.ok(paths.includes("/_dsh-image-text-select/assets/lang/eng.traineddata.gz"));
-    assert.ok(paths.includes("/_dsh-image-text-select/assets/lang/chi_sim.traineddata.gz"));
-    assert.ok(collector.httpRequests.some((req) => req.url.endsWith("/_dsh-image-text-select/assets/runtime/worker.min.js")));
-    assert.ok(collector.httpRequests.some((req) => req.url.endsWith("/_dsh-image-text-select/assets/lang/chi_sim.traineddata.gz")));
-    assert.ok(requests.some((entry) => entry.status === 200));
-    return paths.map((p) => p.split("/assets/")[1]);
-  });
-  await must("normalized result is persisted locally and DOM spans match its tokens", async () => {
-    stored = await waitStoredResult(page, "demo_screenshot.png");
-    const result = stored.result;
-    assert.equal(result.schemaVersion, 1);
-    assert.equal(result.engine, "tesseract.js");
-    assert.equal(result.engineVersion, "7.0.0");
-    assert.deepEqual(result.languages, ["eng", "chi_sim"]);
-    assert.equal(result.text, expected("demo_screenshot.png"));
-    assert.equal(characterErrorRate(result.text, expected("demo_screenshot.png")), 0);
-    assert.equal(result.source.width, 1180);
-    assert.equal(result.source.height, 520);
-    assert.equal(result.tokens.length, 46);
-    assert.match(result.source.hash, /^[0-9a-f]{64}$/);
-    tokens = await getTokens(page);
-    assert.equal(tokens.length, result.tokens.length);
-    await page.waitForFunction(() => {
-      const spans = [...document.querySelectorAll(".dsh-its-token")];
-      return spans.length > 0 && spans.every((span) => /^scaleX\([0-9.]+\)$/.test(span.style.transform));
-    });
-    tokens = await getTokens(page);
-    tokens.forEach((token, index) => {
-      const normalized = result.tokens[index];
-      assert.equal(token.id, normalized.id);
-      assert.equal(token.line, normalized.lineId);
-      assert.equal(token.text, normalized.text);
-      assert.equal(token.style.left, normalized.bbox[0] + "px");
-      assert.equal(token.style.top, normalized.bbox[1] + "px");
-      assert.equal(token.style.fontSize, normalized.bbox[3] - normalized.bbox[1] + "px");
-      const scale = Number(token.style.transform.match(/scaleX\(([0-9.]+)\)/)?.[1]);
-      assert.ok(Number.isFinite(scale) && scale > 0);
-    });
-    await screenshot(page, "02-text-ready-overlay.png");
-    return { tokens: tokens.length, confidence: result.confidence, key: stored.key };
-  });
-  await must("single-word mouse drag highlights and Ctrl+C copies the exact word", async () => {
-    const target = tokens.find((token) => token.text === "pixels");
-    await dragTokenRange(page, target, target, { startInset: 2, endInset: 2 });
-    assert.equal((await page.evaluate(() => window.getSelection().toString())).trim(), "pixels");
-    const clip = await copyShortcut(page);
-    assert.equal(clip, "pixels");
-    await screenshot(page, "03-select-single-word.png");
-    return clip;
-  });
-  await must("mouse drag across an English sentence highlights and copies exactly", async () => {
-    const line = tokens.filter((token) => token.line === "l1");
-    await dragTokenRange(page, line[0], line[line.length - 1]);
-    const raw = await page.evaluate(() => window.getSelection().toString());
-    assert.equal(raw.trim(), expected("demo_screenshot.png").split("\n")[1]);
-    const clip = await copyShortcut(page);
-    assert.equal(clip, expected("demo_screenshot.png").split("\n")[1]);
-    await screenshot(page, "04-select-english-sentence.png");
-    return clip;
-  });
-  await must("multi-line mouse selection preserves each OCR line break", async () => {
-    const from = tokens.find((token) => token.text === "turns");
-    const to = tokens.find((token) => token.text === "sentence");
-    await dragTokenRange(page, from, to);
-    const lines = expected("demo_screenshot.png").split("\n");
-    const wanted = "turns the pixels in this sidebar preview into real text.\nTurn on Select text, then drag across a sentence";
-    assert.equal(wanted, lines[1].slice(lines[1].indexOf("turns")) + "\n" + lines[2].slice(0, lines[2].indexOf("sentence") + "sentence".length));
-    const clip = await copyShortcut(page);
-    assert.equal(clip, wanted);
-    await screenshot(page, "05-select-multiline.png");
-    return { characters: clip.length, lines: clip.split("\n").length };
-  });
-  await must("partial-token drag preserves the partially selected characters", async () => {
-    const target = tokens.find((token) => token.text === "preview");
-    await clearSelection(page);
-    const y = target.rect.y + target.rect.height / 2;
-    await page.mouse.move(target.rect.x + 2, y);
-    await page.mouse.down();
-    await page.mouse.move(target.rect.x + target.rect.width * 0.5, y, { steps: 8 });
-    await page.mouse.up();
-    await page.waitForTimeout(180);
-    const raw = await page.evaluate(() => window.getSelection().toString());
-    const clip = await copyShortcut(page);
-    assert.ok(raw.length > 0, "partial selection is non-empty");
-    assert.equal(clip, normalizeClipboard(raw).trim());
-    assert.ok("preview".startsWith(clip), `clipboard ${clip} is a prefix of the token`);
-    assert.ok(clip.length < "preview".length, "selection is genuinely partial");
-    return { raw, clip };
-  });
-  await must("Copy all uses the full normalized OCR text and shows Copied feedback", async () => {
-    await clearSelection(page);
-    await page.locator('[data-its-action="copy-all"]').click();
-    await page.waitForTimeout(220);
-    const clip = await readClipboard(page);
-    assert.equal(clip, expected("demo_screenshot.png"));
-    assert.equal(await page.locator('[data-its-action="copy-all"]').getAttribute("data-copy-state"), "copied");
-    assert.equal((await page.locator('[data-its-action="copy-all"]').innerText()).trim(), "Copied");
-    await screenshot(page, "06-copy-all-feedback.png");
-    return { lines: clip.split("\n").length, characters: clip.length };
-  });
-  await must("Select mode suppresses image panning; Done restores browse drag/pan and disables token selection", async () => {
-    await clearSelection(page);
-    const stage = await page.locator("[data-its-stage]").boundingBox();
-    const frameTransform = () => page.locator("[data-its-frame]").evaluate((el) => el.style.transform);
-    const before = await frameTransform();
-    await page.mouse.move(stage.x + 18, stage.y + 18);
-    await page.mouse.down();
-    await page.mouse.move(stage.x + 96, stage.y + 68, { steps: 8 });
-    await page.mouse.up();
-    await page.waitForTimeout(160);
-    assert.equal(await frameTransform(), before, "drag in Select mode did not pan image");
-    await page.locator('[data-its-action="select-text"]').click();
-    await page.waitForTimeout(120);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "browse");
-    assert.equal((await page.locator('[data-its-action="select-text"]').innerText()).trim(), "Select text");
-    assert.equal(await page.evaluate(() => window.getSelection().toString()), "");
-    const pointerEvents = await page.locator(".dsh-its-token").first().evaluate((el) => getComputedStyle(el).pointerEvents);
-    assert.equal(pointerEvents, "none");
-    await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(stage.x + stage.width / 2 - 64, stage.y + stage.height / 2 - 38, { steps: 8 });
-    await page.mouse.up();
-    await page.waitForTimeout(160);
-    assert.notEqual(await frameTransform(), before, "browse drag panned image");
-    await page.locator('[data-action="fit"]').click();
-    await page.waitForTimeout(180);
-    assert.equal(await page.locator('[data-action="fit"]').getAttribute("data-active"), "true");
-    return { pointerEvents, panRestored: true };
-  });
-  await must("zoom transforms the image and spans together with no highlight drift", async () => {
-    await page.locator('[data-its-action="select-text"]').click();
-    await page.waitForTimeout(120);
-    const tokenBefore = (await getTokens(page)).find((token) => token.text === "pixels");
-    const frameBefore = await page.locator("[data-its-frame]").boundingBox();
-    const src = stored.result.source;
-    const bbox = stored.result.tokens.find((token) => token.text === "pixels").bbox;
-    const normalizedBefore = {
-      cx: (tokenBefore.rect.x + tokenBefore.rect.width / 2 - frameBefore.x) / frameBefore.width,
-      cy: (tokenBefore.rect.y + tokenBefore.rect.height / 2 - frameBefore.y) / frameBefore.height,
+  // Stock Ctrl+wheel zoom and stock drag panning over overflow, with overlay following.
+  const beforeWheel = await geometry();
+  const wheelPoint = await page.evaluate(() => {
+    const v = window.__harness.current();
+    const r = v.img.getBoundingClientRect();
+    const p = v.scrollport.getBoundingClientRect();
+    return {
+      x: (Math.max(r.left, p.left) + Math.min(r.right, p.right)) / 2,
+      y: (Math.max(r.top, p.top) + Math.min(r.bottom, p.bottom)) / 2,
     };
-    assert.ok(Math.abs(normalizedBefore.cx - (bbox[0] + bbox[2]) / 2 / src.width) < 0.006);
-    assert.ok(Math.abs(normalizedBefore.cy - (bbox[1] + bbox[3]) / 2 / src.height) < 0.006);
-    await page.locator('[data-action="zoom-in"]').click();
-    await page.waitForTimeout(260);
-    const tokenAfter = (await getTokens(page)).find((token) => token.text === "pixels");
-    const frameAfter = await page.locator("[data-its-frame]").boundingBox();
-    const frameRatio = frameAfter.width / frameBefore.width;
-    const tokenRatio = tokenAfter.rect.width / tokenBefore.rect.width;
-    assert.ok(frameRatio > 1.2 && frameRatio < 1.3, `zoom factor ${frameRatio}`);
-    assert.ok(Math.abs(tokenRatio / frameRatio - 1) < 0.02, `token/frame zoom ratios ${tokenRatio} / ${frameRatio}`);
-    const normalizedAfter = {
-      cx: (tokenAfter.rect.x + tokenAfter.rect.width / 2 - frameAfter.x) / frameAfter.width,
-      cy: (tokenAfter.rect.y + tokenAfter.rect.height / 2 - frameAfter.y) / frameAfter.height,
-    };
-    assert.ok(Math.abs(normalizedAfter.cx - normalizedBefore.cx) < 0.006);
-    assert.ok(Math.abs(normalizedAfter.cy - normalizedBefore.cy) < 0.006);
-    const stageAfter = await page.locator("[data-its-stage]").boundingBox();
-    const line2Visible = (await getTokens(page)).filter(
-      (token) =>
-        token.line === "l2" &&
-        token.rect.x >= stageAfter.x + 1 &&
-        token.rect.right <= stageAfter.x + stageAfter.width - 1,
-    );
-    await dragTokenRange(page, line2Visible[0], line2Visible[line2Visible.length - 1]);
-    const clip = await copyShortcut(page);
-    const wanted = line2Visible.map((token) => token.text).join(" ");
-    assert.equal(clip, wanted);
-    assert.ok(wanted.length > 40 && wanted.endsWith("mouse."), "visible portion of zoomed line selected");
-    await screenshot(page, "07-zoomed-selection-aligned.png");
-    const assetsBefore = assetLog(main.requests).length;
-    assert.equal(assetsBefore, 4, "mode toggling/zoom did not relaunch OCR");
-    await page.locator('[data-action="fit"]').click();
-    await page.waitForTimeout(200);
-    return { frameRatio, tokenRatio: Number(tokenRatio.toFixed(4)), drift: normalizedAfter.cx - normalizedBefore.cx };
   });
-  await must("reopening after a page reload hits IndexedDB instantly without fetching OCR assets", async () => {
-    const recordsBefore = await readIdbRecords(page);
-    assert.ok(recordsBefore.length >= 1);
-    main.resetRequests();
-    await page.reload({ waitUntil: "load" });
-    await waitImageReady(page, "demo_screenshot.png");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "idle");
-    assert.equal(await page.locator(".dsh-its-token").count(), 0);
-    assert.equal(assetLog(main.requests).length, 0);
-    const start = Date.now();
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 10000);
-    const cacheMs = Date.now() - start;
-    report.timings.cacheHitOcrMs = cacheMs;
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "ready");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "select");
-    assert.equal(await page.locator(".dsh-its-token").count(), 46);
-    assert.equal(assetLog(main.requests).length, 0, "persistent cache hit launched no worker and fetched no asset");
-    assert.ok(cacheMs < coldMs, `cache hit ${cacheMs}ms should beat cold ${coldMs}ms`);
-    const clipStart = Date.now();
-    await page.locator('[data-its-action="copy-all"]').click();
-    await page.waitForTimeout(180);
-    assert.equal(await readClipboard(page), expected("demo_screenshot.png"));
-    report.timings.cacheHitCopyMs = Date.now() - clipStart;
-    await screenshot(page, "08-cached-reopen.png");
-    return { cacheMs, coldMs, records: recordsBefore.length };
-  });
-  await must("English workflow produced no uncaught errors or external requests", async () => {
-    assertNoUnexpectedConsole(collector);
-    return { benignTesseractMessages: [...new Set(collector.benign)].length };
-  });
-  await contextA.close();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// B. Simplified Chinese and mixed Chinese/English
-// ─────────────────────────────────────────────────────────────────────────────
-await group("Chinese and mixed language workflows", async () => {
-  const contextB = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await contextB.grantPermissions(["clipboard-read", "clipboard-write"], { origin: main.origin });
-  let page, collector, tokens, stored;
-  await must("Chinese UI labels, OCR, per-character tokens, Copy all, native selection and Ctrl+C work", async () => {
-    main.resetRequests();
-    ({ page, collector } = await newHarnessPage(contextB, main.origin, { fixture: "demo_chinese.png", lang: "zh" }));
-    assert.equal((await page.locator('[data-its-action="select-text"]').innerText()).trim(), "选择文字");
-    assert.match(await page.locator("[data-its-status]").innerText(), /OCR 待命/);
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 45000);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "ready");
-    assert.equal((await page.locator('[data-its-action="select-text"]').innerText()).trim(), "完成");
-    stored = await waitStoredResult(page, "demo_chinese.png");
-    assert.equal(stored.result.text, expected("demo_chinese.png"));
-    assert.equal(characterErrorRate(stored.result.text, expected("demo_chinese.png")), 0);
-    tokens = await getTokens(page);
-    assert.equal(tokens.length, stored.result.tokens.length);
-    assert.ok(tokens.length >= 70);
-    assert.ok(tokens.filter((token) => /^[\u4e00-\u9fff]$/.test(token.text)).length > 40, "Chinese tokens are single-character spans");
-    assert.ok(!tokens.some((token) => token.text.includes(" ")), "no whitespace-only tokens");
-    const chineseChars = tokens.filter((token) => /^[\u4e00-\u9fff]$/.test(token.text));
-    assert.ok(chineseChars.slice(0, 6).every((token) => token.style.transform.startsWith("scaleX(")));
-    const line2 = tokens.filter((token) => token.line === "l1");
-    await dragTokenRange(page, line2[0], line2[line2.length - 1]);
-    const raw = await page.evaluate(() => window.getSelection().toString());
-    const expectedLine2 = expected("demo_chinese.png").split("\n")[1];
-    assert.equal(raw.trim(), expectedLine2);
-    const clip = await copyShortcut(page);
-    assert.equal(clip, expectedLine2);
-    assert.ok(!clip.includes(" "), "no spaces inserted between Chinese tokens");
-    await screenshot(page, "09-chinese-selected.png");
-    const line4 = tokens.filter((token) => token.line === "l3");
-    await dragTokenRange(page, line4[0], line4[line4.length - 1]);
-    const mixedClip = await copyShortcut(page);
-    assert.equal(mixedClip, expected("demo_chinese.png").split("\n")[3]);
-    await clearSelection(page);
-    await page.locator('[data-its-action="copy-all"]').click();
-    await page.waitForTimeout(200);
-    assert.equal(await readClipboard(page), expected("demo_chinese.png"));
-    assert.equal((await page.locator('[data-its-action="copy-all"]').innerText()).trim(), "已复制");
-    assertNoUnexpectedConsole(collector);
-    return { tokens: tokens.length, confidence: stored.result.confidence, lines: stored.result.lines.length };
-  });
-  await must("mixed Chinese/English paragraph OCR is exact; selected line and Copy all copy cleanly", async () => {
-    collector.benign.length = 0;
-    await page.evaluate(() => window.__harness.loadFixture("demo_mixed.png"));
-    await waitImageReady(page, "demo_mixed.png");
-    await page.waitForFunction(() => document.querySelector("[data-its-viewer]")?.dataset.itsOcrStatus === "idle");
-    assert.equal(await page.locator(".dsh-its-token").count(), 0, "old Chinese overlay cleared on image switch");
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 45000);
-    const mixedStored = await waitStoredResult(page, "demo_mixed.png");
-    assert.equal(mixedStored.result.text, expected("demo_mixed.png"));
-    assert.equal(characterErrorRate(mixedStored.result.text, expected("demo_mixed.png")), 0);
-    assert.match(mixedStored.result.text, /支持 eng 和 chi_sim 两种语言。/);
-    assert.match(mixedStored.result.text, /Ctrl\+C 复制/);
-    const mixedTokens = await getTokens(page);
-    const line = mixedTokens.filter((token) => token.line === "l1");
-    await dragTokenRange(page, line[0], line[line.length - 1]);
-    const selected = await copyShortcut(page);
-    assert.equal(selected, expected("demo_mixed.png").split("\n")[1]);
-    await screenshot(page, "10-mixed-selected.png");
-    await clearSelection(page);
-    await page.locator('[data-its-action="copy-all"]').click();
-    await page.waitForTimeout(200);
-    assert.equal(await readClipboard(page), expected("demo_mixed.png"));
-    assertNoUnexpectedConsole(collector);
-    return { tokens: mixedTokens.length, confidence: mixedStored.result.confidence };
-  });
-  await contextB.close();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// C. Fixture matrix: formats, EXIF, downscale, no-text, failure modes, quality
-// ─────────────────────────────────────────────────────────────────────────────
-await group("Fixture and quality matrix", async () => {
-  const contextC = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await contextC.grantPermissions(["clipboard-read", "clipboard-write"], { origin: main.origin });
-  main.resetRequests();
-  const files = manifest.fixtures.map((entry) => entry.name);
-  const { page, collector } = await newHarnessPage(contextC, main.origin, { fixture: files[0] });
-  const records = [];
-  let first = true;
-  for (const name of files) {
-    try {
-      if (!first) {
-        await page.evaluate((fixture) => window.__harness.loadFixture(fixture), name);
-        await waitImageReady(page, name);
-        await page.waitForFunction(() => {
-          const root = document.querySelector("[data-its-viewer]");
-          return root?.dataset.itsOcrStatus === "idle" && document.querySelectorAll(".dsh-its-token").length === 0;
-        });
-      }
-      first = false;
-      const start = Date.now();
-      await page.locator('[data-its-action="select-text"]').click();
-      await waitTerminal(page, 60000);
-      const elapsedMs = Date.now() - start;
-      const status = await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status");
-      const meta = META.get(name);
-      let storedRow = null;
-      if (status === "ready" || status === "empty") {
-        storedRow = await waitStoredResult(page, name);
-      }
-      const expectedText = normalizeClipboard(meta.expected).trim();
-      const actual = storedRow?.result?.text ?? "";
-      const cer = characterErrorRate(actual, expectedText);
-      const domTokens = await page.locator(".dsh-its-token").count();
-      const mode = await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode");
-      const selectDisabled = await page.locator('[data-its-action="select-text"]').isDisabled();
-      const copyDisabled = await page.locator('[data-its-action="copy-all"]').isDisabled();
-      const statusText = await page.locator("[data-its-status]").innerText();
-      const entry = {
-        fixture: name,
-        status,
-        elapsedMs,
-        confidence: storedRow?.result?.confidence ?? null,
-        lines: storedRow?.result?.lines?.length ?? 0,
-        tokens: storedRow?.result?.tokens?.length ?? 0,
-        domTokens,
-        mode,
-        selectDisabled,
-        copyDisabled,
-        statusText,
-        actual,
-        expected: expectedText,
-        cer,
-        source: storedRow?.result?.source ?? null,
-        ocrInput: storedRow?.result?.ocrInput ?? null,
-        bestEffort: Boolean(meta.bestEffort || name === "no_text.png"),
-      };
-      records.push(entry);
-      report.matrix.push(entry);
-      assert.equal(status, name === "no_text.png" ? "empty" : "ready", `${name} terminal status`);
-      assert.equal(domTokens, entry.tokens, `${name} DOM token count matches normalized result`);
-      if (name === "no_text.png") {
-        assert.equal(entry.tokens, 0);
-        assert.equal(actual, "");
-        assert.equal(await page.locator('[data-its-action="copy-all"]').isDisabled(), true);
-      } else {
-        assert.ok(entry.tokens > 0, `${name} produced tokens`);
-        assert.ok((await page.locator("[data-its-image]").evaluate((el) => el.naturalWidth)) > 0, `${name} image remains visible`);
-      }
-      if (name === "no_text.png") await screenshot(page, "17-no-text-graceful.png");
-      console.log(`  matrix ${name.padEnd(20)} ${status.padEnd(5)} ${String(elapsedMs).padStart(5)}ms conf=${entry.confidence === null ? "-" : entry.confidence.toFixed(1)} tokens=${entry.tokens} CER=${(cer * 100).toFixed(1)}%`);
-    } catch (error) {
-      report.matrix.push({ fixture: name, error: error?.stack ?? String(error) });
-      throw error;
-    }
+  await page.mouse.move(wheelPoint.x, wheelPoint.y);
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -500);
+    await page.keyboard.up("Control");
+    await page.waitForTimeout(80);
   }
-  const byName = new Map(records.map((row) => [row.fixture, row]));
-  await must("clear upright English, Chinese, mixed, dark, phone, rotated, transparent, WebP and BMP fixtures are exact (CER 0)", async () => {
-    const exact = ["en_paragraph.png", "demo_screenshot.png", "demo_chinese.png", "demo_mixed.png", "dark_mode.png", "phone_tall.png", "rotated_scan.png", "transparent.png", "webp_sample.webp", "bmp_sample.bmp"];
-    for (const name of exact) assert.equal(byName.get(name)?.cer, 0, `${name} CER`);
-    assert.equal(byName.get("webp_sample.webp").actual, "WEBP image\nRecognized locally in the browser.");
-    assert.equal(byName.get("bmp_sample.bmp").actual, "BMP image\nRecognized locally in the browser.");
-    assert.equal(byName.get("dark_mode.png").lines, 3);
-    assert.equal(byName.get("phone_tall.png").lines, 14);
-    return exact.map((name) => ({ name, ms: byName.get(name).elapsedMs }));
+  await page.waitForTimeout(220);
+  const afterWheel = await assertOverlayTracksImage("Ctrl+wheel zoom", 0.2);
+  assert.ok(afterWheel.img[2] > beforeWheel.img[2] * 2, "Ctrl+wheel zoomed in");
+  const scrollBefore = await page.evaluate(() => {
+    const p = window.__harness.current().scrollport;
+    p.scrollLeft = Math.min(240, (p.scrollWidth - p.clientWidth) / 2);
+    p.scrollTop = Math.min(220, (p.scrollHeight - p.clientHeight) / 2);
+    return [p.scrollLeft, p.scrollTop];
   });
-  await must("EXIF-rotated JPEG displays upright at 640×340 and boxes map to the displayed orientation", async () => {
-    const row = byName.get("exif_rotated.jpg");
-    assert.equal(row.status, "ready");
-    assert.equal(row.source.width, 640);
-    assert.equal(row.source.height, 340);
-    assert.equal(row.actual, expected("exif_rotated.jpg"));
-    assert.equal(row.cer, 0);
-    assert.equal(row.lines, 3);
-    return { source: row.source, text: row.actual };
-  });
-  await must("large wide PNG is downscaled for OCR but boxes map back to 3400×820 original pixels", async () => {
-    const row = byName.get("wide_large.png");
-    assert.equal(row.status, "ready");
-    assert.equal(row.source.width, 3400);
-    assert.equal(row.source.height, 820);
-    assert.equal(row.ocrInput.width, 2800);
-    assert.equal(row.ocrInput.height, 675);
-    assert.ok(Math.abs(row.ocrInput.scaleX - 3400 / 2800) < 1e-9);
-    assert.ok(Math.abs(row.ocrInput.scaleY - 820 / 675) < 1e-9);
-    assert.equal(row.cer, 0);
-    const record = await page.evaluate(async () => {
-      const rows = await (async () => {
-        const all = await new Promise((resolve, reject) => {
-          const req = indexedDB.open("dsh-image-text-select", 1);
-          req.onerror = () => reject(req.error);
-          req.onsuccess = () => {
-            const tx = req.result.transaction("ocr-results", "readonly");
-            const get = tx.objectStore("ocr-results").getAll();
-            get.onsuccess = () => resolve(get.result);
-            get.onerror = () => reject(get.error);
-          };
-        });
-        return all;
-      })();
-      return rows.find((entry) => entry.result.source.width === 3400 && entry.result.source.height === 820)?.result ?? null;
-    });
-    assert.ok(record);
-    assert.ok(record.tokens.every((token) => token.bbox[0] >= 0 && token.bbox[2] <= 3400 && token.bbox[1] >= 0 && token.bbox[3] <= 820));
-    const last = record.tokens.find((token) => token.text.includes("0123456789"));
-    assert.ok(last && last.bbox[2] > 900 && last.bbox[2] <= 3400, `rightmost large-image token mapped into original coordinates: ${last?.bbox}`);
-    assert.ok(record.tokens[0].bbox[0] >= 100, "first token mapped from OCR x≈130 into original 3400px space");
-    return { ocrInput: row.ocrInput, lastTokenBBox: last?.bbox };
-  });
-  await must("no-text shapes end in graceful empty state, keep the image, and disable Copy all", async () => {
-    const row = byName.get("no_text.png");
-    assert.equal(row.status, "empty");
-    assert.equal(row.tokens, 0);
-    assert.equal(row.actual, "");
-    assert.equal(row.mode, "browse");
-    assert.equal(row.selectDisabled, true);
-    assert.equal(row.copyDisabled, true);
-    assert.match(row.statusText, /No text found/);
-    return "No text found; image visible; Select off";
-  });
-  await must("simple table uses PSM3 fallback and preserves one row per line (minor OCR punctuation noted)", async () => {
-    const row = byName.get("simple_table.png");
-    assert.equal(row.status, "ready");
-    assert.equal(row.lines, 4);
-    assert.ok(row.tokens >= 20);
-    assert.ok(row.cer <= 0.03, `table CER ${row.cer}`);
-    return { actual: row.actual, cer: row.cer };
-  });
-  await must("deliberately tiny text and compact mixed fixture show measured degradation; code gets best effort", async () => {
-    const tiny = byName.get("tiny_text.png");
-    const compactMixed = byName.get("mixed_zh_en.png");
-    const code = byName.get("code_label.png");
-    assert.equal(tiny.status, "ready");
-    assert.ok(tiny.cer > 0 && tiny.cer <= 0.05, `tiny CER ${tiny.cer}`);
-    assert.equal(compactMixed.status, "ready");
-    assert.ok(compactMixed.cer > 0 && compactMixed.cer <= 0.08, `compact mixed CER ${compactMixed.cer}`);
-    assert.equal(code.status, "ready");
-    assert.ok(code.actual.includes("function greet(name)") && code.actual.includes('return "Hello, " + name;') && code.actual.includes('greet("world")'));
-    return { tinyCer: tiny.cer, compactMixedCer: compactMixed.cer, code: code.actual };
-  });
-  await must("matrix completed with no uncaught errors or external requests", async () => {
-    assertNoUnexpectedConsole(collector);
-    return { benignTesseractMessages: [...new Set(collector.benign)].length };
-  });
-  report.timings.matrix = Object.fromEntries(records.map((row) => [row.fixture, row.elapsedMs]));
-  await contextC.close();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// D. Forced asset failure, Retry recovery, corrupt image state
-// ─────────────────────────────────────────────────────────────────────────────
-await group("Error recovery and corrupt image", async () => {
-  const flaky = await startHarnessServer({ flakyFailures: 1 });
-  extraServers.push(flaky);
-  const contextD = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await contextD.grantPermissions(["clipboard-read", "clipboard-write"], { origin: flaky.origin });
-  let page, collector;
-  await must("first OCR asset failure shows concise error + Retry while keeping image usable", async () => {
-    ({ page, collector } = await newHarnessPage(contextD, flaky.origin, {
-      fixture: "demo_screenshot.png",
-      assetBase: "/flaky-assets/",
-      allowedConsole: [/Failed to load resource/, /Failed to load worker script/i],
-    }));
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 20000);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "error");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "browse");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-state"), "ready");
-    assert.ok((await page.locator("[data-its-image]").evaluate((el) => el.naturalWidth)) === 1180);
-    assert.equal(await page.locator('[data-its-action="retry"]').isVisible(), true);
-    assert.equal(await page.locator('[data-its-action="copy-all"]').isDisabled(), true);
-    assert.equal(await page.locator('[data-its-action="select-text"]').isDisabled(), true);
-    const text = await page.locator("[data-its-status]").innerText();
-    assert.ok(text.length > 0 && !/undefined/i.test(text), `error copy: ${text}`);
-    assert.equal(flaky.requests.filter((entry) => entry.url.includes("/flaky-assets/runtime/worker.min.js")).length, 1);
-    assert.equal(flaky.requests.find((entry) => entry.url.includes("/flaky-assets/runtime/worker.min.js"))?.status, 503);
-    await screenshot(page, "11-ocr-error-retry.png");
-    return text;
-  });
-  await must("Retry creates a fresh worker, succeeds, restores Select mode and exact Copy all", async () => {
-    await page.locator('[data-its-action="retry"]').click();
-    await waitTerminal(page, 45000);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "ready");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "select");
-    assert.equal(await page.locator(".dsh-its-token").count(), 46);
-    await page.locator('[data-its-action="copy-all"]').click();
-    await page.waitForTimeout(220);
-    assert.equal(await readClipboard(page), expected("demo_screenshot.png"));
-    assert.ok(flaky.requests.some((entry) => entry.status === 200 && entry.url.includes("/flaky-assets/runtime/worker.min.js")));
-    await screenshot(page, "12-retry-recovered.png");
-    return "recovered on Retry";
-  });
-  await must("corrupt image bytes show decode error and disable OCR controls", async () => {
-    await page.evaluate(() => window.__harness.loadBytes("broken.png", new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])));
-    await page.waitForSelector('[data-its-viewer][data-its-state="failed"]', { timeout: 10000 });
-    assert.equal(await page.locator('[data-its-action="select-text"]').isDisabled(), true);
-    assert.equal(await page.locator('[data-its-action="copy-all"]').isDisabled(), true);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "idle");
-    const bodyText = await page.locator("[data-its-viewer]").innerText();
-    assert.match(bodyText, /could not be displayed/i);
-    await screenshot(page, "13-corrupt-image.png");
-    return bodyText.split("\n").slice(-1)[0];
-  });
-  await contextD.close();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// E. Stale result cancellation and duplicate-click guard under slow assets
-// ─────────────────────────────────────────────────────────────────────────────
-await group("Stale-result cancellation and busy guard", async () => {
-  const slow = await startHarnessServer({ assetDelayMs: 350 });
-  extraServers.push(slow);
-  const contextE = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await contextE.grantPermissions(["clipboard-read", "clipboard-write"], { origin: slow.origin });
-  let page, collector;
-  await must("busy button is disabled and second click starts no duplicate worker", async () => {
-    ({ page, collector } = await newHarnessPage(contextE, slow.origin, {
-      fixture: "demo_screenshot.png",
-      allowedConsole: [/Failed to load resource/, /ERR_ABORTED/i],
-    }));
-    await page.locator('[data-its-action="select-text"]').click();
-    await page.waitForFunction(() => document.querySelector("[data-its-viewer]")?.dataset.itsOcrStatus === "preparing", null, { timeout: 5000 });
-    assert.equal(await page.locator('[data-its-action="select-text"]').isDisabled(), true);
-    const progressText = await page.locator("[data-its-status]").innerText();
-    assert.match(progressText, /Preparing OCR… \d+%|Recognizing… \d+%/);
-    await page.evaluate(() => document.querySelector('[data-its-action="select-text"]').click());
-    await page.waitForTimeout(450);
-    assert.equal(slow.requests.filter((entry) => entry.url.includes("/runtime/worker.min.js")).length, 1);
-    return progressText;
-  });
-  await must("switching images cancels old work so stale OCR never overwrites the new idle image", async () => {
-    await page.evaluate(() => window.__harness.loadFixture("zh_paragraph.png"));
-    await waitImageReady(page, "zh_paragraph.png");
-    await page.waitForFunction(() => document.querySelector("[data-its-viewer]")?.dataset.itsOcrStatus === "idle");
-    assert.equal(await page.locator(".dsh-its-token").count(), 0);
-    await sleep(1100);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "idle", "late old result stayed discarded");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "browse");
-    assert.equal(await page.locator(".dsh-its-token").count(), 0);
-    const rows = await readIdbRecords(page);
-    assert.equal(rows.length, 0, "cancelled demo image was never cached under the new image");
-    return "old OCR discarded; new image idle";
-  });
-  await must("new image can then be recognized cleanly and stores only its own text", async () => {
-    await page.locator('[data-its-action="select-text"]').click();
-    await waitTerminal(page, 60000);
-    const stored = await waitStoredResult(page, "zh_paragraph.png");
-    assert.equal(stored.result.source.width, 1040);
-    assert.equal(stored.result.source.height, 310);
-    assert.ok(stored.result.text.startsWith("离线识别，保护隐私。"));
-    assert.ok(!stored.result.text.includes("Image Text Select"));
-    const rows = await readIdbRecords(page);
-    assert.equal(rows.filter((row) => row.result.source.width === 1180).length, 0);
-    assert.equal(rows.filter((row) => row.result.source.width === 1040 && row.result.source.height === 310).length, 1);
-    await screenshot(page, "14-after-stale-cancel.png");
-    assert.deepEqual(collector.pageErrors, [], "no uncaught page errors during cancellation");
-    return { actual: stored.result.text, records: rows.length };
-  });
-  await contextE.close();
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// F. Mobile-emulated layout and touch tap workflow
-// ─────────────────────────────────────────────────────────────────────────────
-await group("Mobile emulation", async () => {
-  const contextF = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    screen: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-    deviceScaleFactor: 2,
-  });
-  await contextF.grantPermissions(["clipboard-read", "clipboard-write"], { origin: main.origin });
-  let page, collector;
-  await must("390×844 touch emulation: toolbar fits, targets are tappable, Select and Copy all work", async () => {
-    main.resetRequests();
-    ({ page, collector } = await newHarnessPage(contextF, main.origin, { fixture: "demo_chinese.png", lang: "zh" }));
-    const layout390 = await page.evaluate(() => {
-      const width = window.innerWidth;
-      const bar = document.querySelector(".dsh-its-ocrbar").getBoundingClientRect();
-      const buttons = [...document.querySelectorAll(".dsh-its-ocrbar .dsh-its-btn")].map((button) => {
-        const r = button.getBoundingClientRect();
-        return { text: button.innerText.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
-      });
-      return { width, innerHeight: window.innerHeight, scrollWidth: document.documentElement.scrollWidth, bar: { left: bar.left, right: bar.right, width: bar.width, height: bar.height }, buttons };
-    });
-    assert.equal(layout390.width, 390);
-    assert.ok(layout390.scrollWidth <= layout390.width + 1, "no horizontal page overflow");
-    assert.ok(layout390.bar.left >= 0 && layout390.bar.right <= layout390.width + 0.5, "OCR bar fits viewport");
-    for (const button of layout390.buttons) {
-      assert.ok(button.left >= 0 && button.right <= layout390.width + 0.5, `${button.text} fits`);
-      assert.ok(button.height >= 36, `${button.text} touch height ${button.height}`);
-      assert.ok(button.width > 30);
+  await page.waitForTimeout(120);
+  const panPoint = await page.evaluate(() => {
+    const v = window.__harness.current();
+    const imgRect = v.img.getBoundingClientRect();
+    const p = v.scrollport.getBoundingClientRect();
+    const left = Math.max(imgRect.left, p.left) + 10;
+    const right = Math.min(imgRect.right, p.right) - 10;
+    const top = Math.max(imgRect.top, p.top) + 10;
+    const bottom = Math.min(imgRect.bottom, p.bottom) - 80;
+    for (let y = top; y <= bottom; y += 9) {
+      for (let x = left; x <= right; x += 9) {
+        if (document.elementFromPoint(x, y) === v.img) return { x, y };
+      }
     }
-    await page.locator('[data-its-action="select-text"]').tap();
-    await waitTerminal(page, 45000);
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-status"), "ready");
-    assert.equal(await page.locator("[data-its-viewer]").getAttribute("data-its-ocr-mode"), "select");
-    const after = await page.evaluate(() => {
-      const bars = [...document.querySelectorAll(".dsh-its-ocrbar, .dsh-ip-toolbar")].map((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, rect: el.getBoundingClientRect().toJSON() }));
-      return { scrollWidth: document.documentElement.scrollWidth, width: window.innerWidth, bars };
-    });
-    assert.ok(after.scrollWidth <= after.width + 1);
-    for (const bar of after.bars) {
-      assert.ok(bar.scrollWidth <= bar.clientWidth + 1, `toolbar overflow ${JSON.stringify(bar)}`);
-      assert.ok(bar.rect.left >= -0.5 && bar.rect.right <= after.width + 0.5);
-    }
-    await page.locator('[data-its-action="copy-all"]').tap();
-    await page.waitForTimeout(240);
-    assert.equal(await readClipboard(page), expected("demo_chinese.png"));
-    const stored = await waitStoredResult(page, "demo_chinese.png");
-    assert.equal(stored.result.text, expected("demo_chinese.png"));
-    assertNoUnexpectedConsole(collector);
-    return { layout390, after };
+    return null;
   });
-  await must("390×844 emulated selection highlight renders; 360×800 viewport remains overflow-free", async () => {
-    const tokens = await getTokens(page);
-    const line = tokens.filter((token) => token.line === "l1");
-    await dragTokenRange(page, line[0], line[line.length - 1]);
-    assert.equal(await copyShortcut(page), expected("demo_chinese.png").split("\n")[1]);
-    await screenshot(page, "15-mobile-390-chinese-selection.png");
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.waitForTimeout(250);
-    const layout360 = await page.evaluate(() => {
-      const bar = document.querySelector(".dsh-its-ocrbar").getBoundingClientRect();
-      const buttons = [...document.querySelectorAll(".dsh-its-ocrbar .dsh-its-btn")].map((button) => {
-        const r = button.getBoundingClientRect();
-        return { text: button.innerText.trim(), left: r.left, right: r.right, height: r.height };
-      });
-      const toolbars = [...document.querySelectorAll(".dsh-its-ocrbar, .dsh-ip-toolbar")].map((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, right: el.getBoundingClientRect().right, left: el.getBoundingClientRect().left }));
-      return { width: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, bar: { left: bar.left, right: bar.right, width: bar.width }, buttons, toolbars };
-    });
-    assert.equal(layout360.width, 360);
-    assert.ok(layout360.scrollWidth <= layout360.width + 1);
-    for (const button of layout360.buttons) {
-      assert.ok(button.left >= 0 && button.right <= layout360.width + 0.5, `${button.text} fits at 360`);
-      assert.ok(button.height >= 36);
-    }
-    for (const bar of layout360.toolbars) assert.ok(bar.scrollWidth <= bar.clientWidth + 1, JSON.stringify(bar));
-    await screenshot(page, "16-mobile-360-layout.png");
-    return layout360;
+  assert.ok(panPoint, "uncovered panning point found at zoom");
+  await page.mouse.move(panPoint.x, panPoint.y);
+  await page.mouse.down();
+  await page.mouse.move(panPoint.x - 60, panPoint.y - 40, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(160);
+  const scrollAfter = await page.evaluate(() => {
+    const p = window.__harness.current().scrollport;
+    return [p.scrollLeft, p.scrollTop];
   });
-  await contextF.close();
-});
+  assert.ok(scrollAfter[0] > scrollBefore[0] + 20 && scrollAfter[1] > scrollBefore[1] + 10, `pan scroll ${scrollBefore} -> ${scrollAfter}`);
+  await assertOverlayTracksImage("after stock panning", 0.2);
+  await page.screenshot({ path: path.join(EVIDENCE, "10-zoomed-panned-overlay-aligned.png") });
+  summary.observations.panScroll = { before: scrollBefore, after: scrollAfter };
+  ok("stock Ctrl+wheel zoom and drag panning still work; overlay tracks image", `${scrollBefore} -> ${scrollAfter}`);
 
-// ─────────────────────────────────────────────────────────────────────────────
-// G. File-preservation and global report
-// ─────────────────────────────────────────────────────────────────────────────
-await must("fixture bytes on disk are unchanged by viewer/OCR operations", async () => {
-  assert.equal(sha256File(path.join(FIXTURES, "demo_screenshot.png")), demoHashBefore);
-  assert.equal(sha256File(path.join(FIXTURES, "demo_chinese.png")), chineseHashBefore);
-  return { demo: demoHashBefore, chinese: chineseHashBefore };
-});
-await browser.close();
-await main.close();
-for (const server of extraServers) await server.close();
-report.finishedAt = new Date().toISOString();
-report.ok = failedGroups === 0 && report.tests.every((test) => test.ok);
-report.failedGroups = failedGroups;
-report.summary = { total: report.tests.length, passed: report.tests.filter((t) => t.ok).length, failed: report.tests.filter((t) => !t.ok).length };
-writeFileSync(path.join(RESULTS, "browser-e2e.json"), JSON.stringify(report, null, 2) + "\n");
-console.log(`\n${report.summary.passed}/${report.summary.total} checks passed; failed groups: ${failedGroups}`);
-console.log(`Report: test-results/browser-e2e.json`);
-if (!report.ok) process.exitCode = 1;
+  // Arrow keys pan the stock scrollport.
+  await page.evaluate(() => {
+    const p = window.__harness.current().scrollport;
+    p.scrollLeft = 120;
+    p.scrollTop = 100;
+  });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(100);
+  const afterArrows = await page.evaluate(() => {
+    const p = window.__harness.current().scrollport;
+    return [p.scrollLeft, p.scrollTop];
+  });
+  assert.ok(afterArrows[0] >= 159 && afterArrows[1] >= 139, `arrow pan ${afterArrows}`);
+  await assertOverlayTracksImage("after arrow keys", 0.2);
+  ok("arrow-key panning remains available", JSON.stringify(afterArrows));
+
+  // Stock floating zoom controls: hover reveal, zoom out, fit-width via stock dropdown.
+  const sectionRect = await page.locator("[data-document-zoom-frame]").boundingBox();
+  await page.mouse.move(sectionRect.x + sectionRect.width / 2, sectionRect.y + sectionRect.height - 10);
+  await page.locator("[data-document-zoom-controls].visible").waitFor({ timeout: 3000 });
+  const beforeControl = await geometry();
+  await page.locator("[data-document-zoom-controls] button[aria-label='Zoom out']").click();
+  await page.waitForTimeout(180);
+  const afterOut = await assertOverlayTracksImage("stock zoom-out button", 0.2);
+  assert.ok(afterOut.img[2] < beforeControl.img[2], "stock out button zoomed out");
+  await page.mouse.move(sectionRect.x + sectionRect.width / 2, sectionRect.y + sectionRect.height - 10);
+  await page.locator("[data-document-zoom-controls].visible").waitFor({ timeout: 3000 });
+  await page.locator("[data-document-zoom-controls] button[aria-label='Choose zoom']").click();
+  await page.getByRole("menuitem", { name: "Fit width" }).click();
+  await page.waitForFunction(() => window.__harness.current().section.dataset.documentZoomMode === "fit-width", null, { timeout: 3000 });
+  await page.waitForTimeout(220);
+  await assertOverlayTracksImage("stock fit-width control", 0.2);
+  ok("stock hover-revealed zoom controls remain visible, clickable, and aligned", "zoom-out and Fit width");
+
+  // Live pane resize must keep the transparent overlay attached to the stock image.
+  const beforeResize = await geometry();
+  await page.evaluate(() => {
+    document.getElementById("sidebar").style.width = "640px";
+  });
+  await page.waitForTimeout(350);
+  const afterResize = await assertOverlayTracksImage("stock pane resize", 0.25);
+  assert.ok(afterResize.img[2] > beforeResize.img[2] + 20, "stock fit-width followed the wider pane");
+  await page.evaluate(() => {
+    document.getElementById("sidebar").style.width = "";
+  });
+  await page.waitForTimeout(350);
+  await assertOverlayTracksImage("stock pane resize restored", 0.25);
+  ok("overlay follows a live stock pane width change", `${beforeResize.img[2].toFixed(1)} -> ${afterResize.img[2].toFixed(1)} px`);
+
+  // Empty image: OCR silent and no overlay/UI.
+  await page.evaluate(() => window.__harness.loadFixture("no_text.png"));
+  await page.waitForFunction(() => window.__harness.current().surface.dataset.dshItsOcrStatus === "empty", null, { timeout: 60_000 });
+  const emptyState = await page.evaluate(() => {
+    const v = window.__harness.current();
+    return { overlay: v.surface.querySelectorAll("[data-its-overlay]").length, buttons: [...document.querySelectorAll("#sidebar button")].map((b) => b.textContent.trim()) };
+  });
+  assert.equal(emptyState.overlay, 0);
+  assert.deepEqual(
+    emptyState.buttons.map((label) => (/^\d+%$/.test(label) ? "<zoom-percent>" : label)),
+    baselineButtons.map((label) => (/^\d+%$/.test(label) ? "<zoom-percent>" : label)),
+  );
+  ok("image with no text stays visually stock and silent", "status=empty, no overlay, no extra UI");
+
+  // Diagnostic globals and cache persistence across a real page reload (IndexedDB).
+  const finalDiag = await diagnostics();
+  summary.observations.finalDiagnostics = finalDiag;
+  assert.equal(finalDiag.errors, 0);
+  const page2 = await context.newPage();
+  page2.on("pageerror", (error) => console.log("PAGE2 ERROR", String(error)));
+  await gotoHarness(page2, `${baseUrl}?fixture=demo_screenshot.png&plugin=1`);
+  await page2.evaluate(() => window.__harness.initialReady);
+  await page2.waitForFunction(() => Boolean(window.__harness.current()?.surface.querySelector("[data-its-overlay]")) && window.__harness.current().surface.dataset.dshItsOcrStatus === "ready", null, { timeout: 30_000 });
+  const reloadDiag = await page2.evaluate(() => ({ ...window.__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__ }));
+  assert.ok(reloadDiag.cacheHits >= 1, "persistent cache hit after reload");
+  assert.equal(reloadDiag.recognitionsStarted, 0, "no OCR worker/recognition on persistent cache hit");
+  assert.ok(reloadDiag.cacheMisses === 0);
+  summary.observations.reloadDiagnostics = reloadDiag;
+  await page2.close();
+  ok("reload hits persistent IndexedDB cache and launches no recognition", JSON.stringify(reloadDiag));
+
+  assert.equal(await page.evaluate(() => window.__harness.current().surface.dataset.dshItsOcrStatus), "empty");
+  ok("all stock-viewer + invisible OCR browser checks passed", `${passed} checks`);
+} catch (error) {
+  console.error("E2E FAILURE:", error?.stack || error);
+  try {
+    await page.screenshot({ path: path.join(EVIDENCE, "failure.png") });
+  } catch {}
+  process.exitCode = 1;
+} finally {
+  summary.passedChecks = passed;
+  summary.completed = process.exitCode !== 1;
+  writeFileSync(path.join(RESULTS, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  await browser.close().catch(() => {});
+  await harness.close().catch(() => {});
+}

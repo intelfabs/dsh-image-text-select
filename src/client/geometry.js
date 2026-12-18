@@ -1,70 +1,10 @@
 /**
- * Coordinate and view geometry for Image Text Select.
+ * OCR coordinate geometry for Image Text Select.
  *
- * The scale/fit helpers in this file are forked from VFVrPQ/dsh-preview-image
- * 0.1.1 (MIT); see THIRD_PARTY_NOTICES.md. OCR box transforms are ours.
+ * The stock DSH image viewer owns every normal display/zoom/pan calculation.
+ * This module only maps OCR pixels and progress; see overlay.js for the
+ * opt-in rotation transform.
  */
-
-export const MIN_SCALE = 0.02;
-export const MAX_SCALE = 16;
-
-export function clampScale(scale) {
-  if (!Number.isFinite(scale) || scale <= 0) return MIN_SCALE;
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
-}
-
-/**
- * Fit scale for `fit`, `fit-width`, or `actual`, never enlarging past 100%.
- */
-export function fitScale(mode, natural, stage, inset = 18, rotation = 0) {
-  if (mode === "actual") return 1;
-  if (natural === undefined || natural.w <= 0 || natural.h <= 0) return 1;
-  const pad = typeof inset === "number" ? inset : 18;
-  const sideways = Math.abs(((rotation || 0) % 180)) === 90;
-  const width = sideways ? natural.h : natural.w;
-  const height = sideways ? natural.w : natural.h;
-  const availableWidth = Math.max(1, stage.w - pad * 2);
-  const availableHeight = Math.max(1, stage.h - pad * 2);
-  const widthRatio = availableWidth / width;
-  const raw = mode === "fit-width" ? widthRatio : Math.min(widthRatio, availableHeight / height);
-  return clampScale(Math.min(1, raw));
-}
-
-export function rotatedHalfExtents(natural, scale, rotation) {
-  const radians = ((rotation || 0) * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(radians));
-  const sin = Math.abs(Math.sin(radians));
-  return {
-    hx: ((natural.w * cos + natural.h * sin) * scale) / 2,
-    hy: ((natural.w * sin + natural.h * cos) * scale) / 2,
-  };
-}
-
-export function clampAxis(value, half, stageHalf) {
-  if (!Number.isFinite(value)) return 0;
-  const limit = half <= stageHalf ? stageHalf - half : half - stageHalf;
-  const bounded = Math.max(0, limit);
-  return Math.min(bounded, Math.max(-bounded, value));
-}
-
-export function clampView(view, natural, stage) {
-  if (natural.w <= 0 || natural.h <= 0 || stage.w <= 0 || stage.h <= 0) return view;
-  const extents = rotatedHalfExtents(natural, view.scale, view.rotation);
-  return {
-    ...view,
-    x: clampAxis(view.x, extents.hx, stage.w / 2),
-    y: clampAxis(view.y, extents.hy, stage.h / 2),
-  };
-}
-
-export function zoomAround(center, anchor, nextScale, scale) {
-  if (scale <= 0 || nextScale <= 0) return center;
-  const ratio = nextScale / scale;
-  return {
-    x: anchor.x + (center.x - anchor.x) * ratio,
-    y: anchor.y + (center.y - anchor.y) * ratio,
-  };
-}
 
 function roundCoord(value) {
   return Math.round(value * 1000) / 1000;
@@ -147,25 +87,6 @@ export function clipTokenVertical(rawBox, lineBox) {
   const y1 = hasLine ? Math.min(rawBox.y1, lineBox.y1) : rawBox.y1;
   if (!(y1 > y0) || !(rawBox.x1 > rawBox.x0)) return null;
   return { x0: rawBox.x0, y0, x1: rawBox.x1, y1 };
-}
-
-export function formatBytes(bytes) {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  const rounded = unit === 0 ? String(Math.round(value)) : value.toFixed(value >= 100 ? 0 : 1);
-  return rounded + " " + units[unit];
-}
-
-export function fillTemplate(template, values) {
-  return String(template).replace(/\{(\w+)\}/g, (whole, key) =>
-    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : whole,
-  );
 }
 
 export function clampProgress(value) {

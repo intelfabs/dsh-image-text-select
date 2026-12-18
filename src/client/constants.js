@@ -6,6 +6,7 @@ export const LOCALE_NAMESPACE = "imageTextSelect";
 export const ASSET_ROUTE = "/_dsh-image-text-select/assets/";
 export const ASSET_BASE_OVERRIDE_GLOBAL = "__DSH_IMAGE_TEXT_SELECT_ASSET_BASE__";
 export const DEBUG_GLOBAL = "__DSH_IMAGE_TEXT_SELECT_DEBUG__";
+export const DIAGNOSTICS_GLOBAL = "__DSH_IMAGE_TEXT_SELECT_DIAGNOSTICS__";
 
 export const OCR_ENGINE = "tesseract.js";
 export const OCR_ENGINE_VERSION = "7.0.0";

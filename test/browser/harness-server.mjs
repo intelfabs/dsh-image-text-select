@@ -22,10 +22,15 @@ const MIME = {
 
 function staticFile(res, filePath, status = 200) {
   return readFile(filePath).then((bytes) => {
+    // This local test server is intentionally short-lived and single-shot per
+    // response; closing cleanly avoids Chromium reusing a stale keep-alive
+    // socket after a cold headless launch.
+    res.shouldKeepAlive = false;
     const headers = {
       "Content-Type": MIME[path.extname(filePath).toLowerCase()] ?? "application/octet-stream",
       "Content-Length": String(bytes.length),
       "Cache-Control": "no-store",
+      "Connection": "close",
     };
     res.writeHead(status, headers);
     res.end(bytes);

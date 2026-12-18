@@ -37,6 +37,7 @@ const required = [
   "package.json",
   "cordis.patch.yml",
   "README.md",
+  "CHANGELOG.md",
   "LICENSE",
   "THIRD_PARTY_NOTICES.md",
   "VERIFY.md",

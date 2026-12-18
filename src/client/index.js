@@ -1,71 +1,37 @@
-/** Client plugin entry: registers the external right-sidebar image renderer. */
-import { en, zh } from "./locales.js";
+/**
+ * Client entry: invisible OCR enhancement for DSH's stock image viewer.
+ *
+ * Deliberately no document renderer, sidebar slot, locale strings, React
+ * components, toolbars, progress indicators, or menus are registered. DSH's
+ * built-in image body remains the viewer. The enhancer only observes it and
+ * adds a transparent text layer after automatic local OCR completes.
+ */
 import { installStyle, STYLE_TAG_ID } from "./styles.js";
-import { ImageDocumentBody, ImageViewer } from "./viewer.js";
 import {
-  BINARY_EXTENSIONS,
-  LOCALE_NAMESPACE,
-  SUPPORTED_EXTENSIONS,
-  VIEWER_ID,
-} from "./constants.js";
+  createStockOcrEnhancer,
+  isImageReady,
+  isVisibleImage,
+} from "./stock-enhancer.js";
 import {
-  clampScale,
-  fitScale,
-  rotatedHalfExtents,
-  clampAxis,
-  clampView,
-  zoomAround,
-  formatBytes,
-  fillTemplate,
-  computeOcrSize,
-  scaleBox,
-  clipTokenVertical,
-} from "./geometry.js";
-import { extensionOf, fileNameOf, mediaTypeOf } from "./files.js";
+  STOCK_IMAGE_SELECTOR,
+  computeRotationLayout,
+  createOverlayElement,
+  forwardContextMenuEvent,
+  measureTokenScale,
+} from "./overlay.js";
+import { BINARY_EXTENSIONS, SUPPORTED_EXTENSIONS, VIEWER_ID } from "./constants.js";
+import { clampProgress, computeOcrSize, scaleBox, clipTokenVertical } from "./geometry.js";
 import { normalizeCopiedText, normalizeOcrLine, shouldInsertSpace } from "./copy.js";
 import { normalizeTesseractResult } from "./normalize-result.js";
 
-export const inject = ["slots", "locale", "documentPreviews"];
+/** No optional DSH client services are required; stock renderer stays active. */
+export const inject = [];
 
-/**
- * Register the external document-preview renderer for the plugin's lifetime.
- * No conversation lightbox handler is installed: v1 scope is the right sidebar.
- */
 export function apply(ctx) {
   installStyle();
-  const t = ctx.locale.bind(LOCALE_NAMESPACE);
-  ctx.effect(
-    () => ctx.locale.register(LOCALE_NAMESPACE, { zh, en }),
-    "dsh-image-text-select: dictionaries",
-  );
-  ctx.effect(
-    () =>
-      ctx.documentPreviews.register({
-        id: VIEWER_ID,
-        extensions: SUPPORTED_EXTENSIONS,
-        binaryExtensions: BINARY_EXTENSIONS,
-        priority: "extension",
-        title: () => t("viewerTitle"),
-        loading: "bytes-complete",
-        wrap: false,
-      }),
-    "dsh-image-text-select: metadata",
-  );
-  ctx.effect(
-    () =>
-      ctx.slots.inject("sidebar.right.tab.document", () =>
-        ctx.slots.register(
-          {
-            name: "sidebar.right.tab.document",
-            key: VIEWER_ID,
-            locale: LOCALE_NAMESPACE,
-            inject: () => ({ t }),
-          },
-          ImageDocumentBody,
-        ),
-      ),
-    "dsh-image-text-select: document body",
-  );
+  const enhancer = createStockOcrEnhancer();
+  ctx.effect(() => enhancer.start(), "dsh-image-text-select: invisible OCR");
+  return enhancer;
 }
 
 export {
@@ -73,27 +39,20 @@ export {
   SUPPORTED_EXTENSIONS,
   BINARY_EXTENSIONS,
   STYLE_TAG_ID,
-  ImageDocumentBody,
-  ImageViewer,
-  clampScale,
-  fitScale,
-  rotatedHalfExtents,
-  clampAxis,
-  clampView,
-  zoomAround,
-  formatBytes,
-  fillTemplate,
+  STOCK_IMAGE_SELECTOR,
+  createStockOcrEnhancer,
+  createOverlayElement,
+  computeRotationLayout,
+  forwardContextMenuEvent,
+  measureTokenScale,
+  isImageReady,
+  isVisibleImage,
+  clampProgress,
   computeOcrSize,
   scaleBox,
   clipTokenVertical,
-  extensionOf,
-  fileNameOf,
-  mediaTypeOf,
   normalizeCopiedText,
   normalizeOcrLine,
   shouldInsertSpace,
   normalizeTesseractResult,
 };
-
-// Backwards-friendly alias for the forked baseline's `fill` export.
-export const fill = fillTemplate;
