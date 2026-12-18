@@ -1,0 +1,87 @@
+{
+  "name": "dsh-image-text-select",
+  "version": "0.1.0",
+  "description": "Local offline OCR text selection for right-sidebar image previews in DeepSeek Harness.",
+  "type": "module",
+  "license": "MIT",
+  "author": "intelfabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/intelfabs/dsh-image-text-select.git"
+  },
+  "homepage": "https://github.com/intelfabs/dsh-image-text-select#readme",
+  "bugs": {
+    "url": "https://github.com/intelfabs/dsh-image-text-select/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "image",
+    "ocr",
+    "tesseract",
+    "text-selection",
+    "offline"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/**/*.js",
+    "assets/runtime/*",
+    "assets/lang/*",
+    "assets/runtime-manifest.json",
+    "assets/build-info.json",
+    "cordis.patch.yml",
+    "README.md",
+    "VERIFY.md",
+    "LICENSE",
+    "licenses/*",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.3.0-rc.4": "compatible"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/unit/*.test.mjs",
+    "test:e2e": "node test/browser/e2e.mjs",
+    "test:all": "node --test test/unit/*.test.mjs && node test/browser/e2e.mjs",
+    "fixtures": "python scripts/make-fixtures.py",
+    "pack:local": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.66.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  }
+}

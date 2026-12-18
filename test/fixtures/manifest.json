@@ -1,0 +1,138 @@
+{
+  "generator": "scripts/make-fixtures.py",
+  "pillow": "12.3.0",
+  "fixtures": [
+    {
+      "name": "bmp_sample.bmp",
+      "kind": "text",
+      "width": 820,
+      "height": 220,
+      "expected": "BMP image\nRecognized locally in the browser."
+    },
+    {
+      "name": "code_label.png",
+      "kind": "text",
+      "width": 900,
+      "height": 290,
+      "expected": "function greet(name) {\n  return \"Hello, \" + name;\n}\nconst result = greet(\"world\");",
+      "best_effort": true
+    },
+    {
+      "name": "dark_mode.png",
+      "kind": "text",
+      "width": 980,
+      "height": 250,
+      "expected": "Dark screenshots still work.\nLight text on a dark panel is recognized locally.\nSelection highlights stay visible in both themes."
+    },
+    {
+      "name": "demo_chinese.png",
+      "kind": "text",
+      "width": 1380,
+      "height": 520,
+      "expected": "图片文字选择\n把图片里的文字变成可选择的文本。\n开启“选择文字”，然后用鼠标拖动选中一段话。\n按 Ctrl+C 复制选中的文字，或者点击复制全部按钮。\n图片和识别结果都留在本机，不会上传到云端"
+    },
+    {
+      "name": "demo_mixed.png",
+      "kind": "text",
+      "width": 1560,
+      "height": 390,
+      "expected": "DeepSeek Harness + Local OCR\n在右侧边栏中选中图片文字，然后按 Ctrl+C 复制。\nTesseract.js 7.0 在 Web Worker 中运行，支持 eng 和 chi_sim 两种语言。\nTry Copy all 可以复制全部识别结果，图片不会离开浏览器。"
+    },
+    {
+      "name": "demo_screenshot.png",
+      "kind": "text",
+      "width": 1180,
+      "height": 520,
+      "expected": "Image Text Select\nOffline OCR turns the pixels in this sidebar preview into real text.\nTurn on Select text, then drag across a sentence with the mouse.\nPress Ctrl+C to copy the selected words, or use Copy all.\nImages and recognized text stay on this device."
+    },
+    {
+      "name": "en_paragraph.png",
+      "kind": "text",
+      "width": 1040,
+      "height": 300,
+      "expected": "Offline OCR turns pixels into text.\nSelect a word, drag across a sentence, or copy everything.\nThe image and its text stay on this device.\nSmall labels and numbered lists are supported too."
+    },
+    {
+      "name": "exif_rotated.jpg",
+      "kind": "text",
+      "width": 640,
+      "height": 340,
+      "storedWidth": 340,
+      "storedHeight": 640,
+      "exifOrientation": 6,
+      "expected": "EXIF orientation\nDisplay this upright\nRotate then recognize"
+    },
+    {
+      "name": "mixed_zh_en.png",
+      "kind": "text",
+      "width": 1160,
+      "height": 340,
+      "expected": "DeepSeek Harness 支持本地 OCR 识别。\nTesseract.js 版本 7.0 在浏览器中运行。\n选择 PNG、JPEG、WebP 或 BMP 图片。\nCopy all 可以一次复制全部文字。"
+    },
+    {
+      "name": "no_text.png",
+      "kind": "no_text",
+      "width": 720,
+      "height": 420,
+      "expected": ""
+    },
+    {
+      "name": "phone_tall.png",
+      "kind": "text",
+      "width": 1080,
+      "height": 2400,
+      "expected": "Local notes\nEverything stays on your phone.\nMorning checklist\nReview the receipt and\nconfirm the total.\nTravel plan\nTrain leaves at 09:30\nfrom platform four.\nStudy list\nRead chapter five and\nsummarize key ideas.\nShopping\nTwo apples, one loaf of\nbread, and green tea."
+    },
+    {
+      "name": "rotated_scan.png",
+      "kind": "text",
+      "width": 916,
+      "height": 324,
+      "expected": "Slight rotation is best effort.\nClear upright text is the primary target.",
+      "best_effort": true
+    },
+    {
+      "name": "simple_table.png",
+      "kind": "text",
+      "width": 860,
+      "height": 360,
+      "expected": "File  English  中文\nscreen.png  Local OCR  本地识别\nnotes.jpg  Copy all  全部复制\nphoto.webp  Select text  选择文字"
+    },
+    {
+      "name": "tiny_text.png",
+      "kind": "text",
+      "width": 560,
+      "height": 100,
+      "expected": "Tiny text is difficult to recognize.\nThis fixture records real degradation.\nSmall glyphs may be misread.",
+      "best_effort": true
+    },
+    {
+      "name": "transparent.png",
+      "kind": "text",
+      "width": 820,
+      "height": 230,
+      "expected": "Transparent background\nOpaque text stays readable."
+    },
+    {
+      "name": "webp_sample.webp",
+      "kind": "text",
+      "width": 820,
+      "height": 220,
+      "expected": "WEBP image\nRecognized locally in the browser."
+    },
+    {
+      "name": "wide_large.png",
+      "kind": "text",
+      "width": 3400,
+      "height": 820,
+      "expected": "Wide image scaled for OCR\nBoxes map back to original pixels\nRight edge 0123456789"
+    },
+    {
+      "name": "zh_paragraph.png",
+      "kind": "text",
+      "width": 1040,
+      "height": 310,
+      "expected": "离线识别，保护隐私。\n把图片里的文字变成可选择的文本。\n用鼠标拖动即可高亮并复制。\n图片和识别结果都留在本机。"
+    }
+  ]
+}

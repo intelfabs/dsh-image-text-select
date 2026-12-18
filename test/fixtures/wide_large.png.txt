@@ -1,0 +1,3 @@
+Wide image scaled for OCR
+Boxes map back to original pixels
+Right edge 0123456789

@@ -1,0 +1,2 @@
+BMP image
+Recognized locally in the browser.

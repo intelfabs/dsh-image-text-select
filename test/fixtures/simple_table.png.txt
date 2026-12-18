@@ -1,0 +1,4 @@
+File  English  中文
+screen.png  Local OCR  本地识别
+notes.jpg  Copy all  全部复制
+photo.webp  Select text  选择文字

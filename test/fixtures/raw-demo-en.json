@@ -1,0 +1,3816 @@
+{
+  "text": "Image Text Select\n\nOffline OCR turns the pixels in this sidebar preview into real text.\nTurn on Select text, then drag across a sentence with the mouse.\nPress Ctrl+C to copy the selected words, or use Copy all.\n\nImages and recognized text stay on this device.\n",
+  "hocr": null,
+  "tsv": null,
+  "box": null,
+  "unlv": null,
+  "osd": null,
+  "pdf": null,
+  "imageColor": null,
+  "imageGrey": null,
+  "imageBinary": null,
+  "confidence": 95,
+  "blocks": [
+    {
+      "bbox": {
+        "x0": 53,
+        "y0": 57,
+        "x1": 1012,
+        "y1": 391
+      },
+      "text": "Image Text Select\n\nOffline OCR turns the pixels in this sidebar preview into real text.\nTurn on Select text, then drag across a sentence with the mouse.\nPress Ctrl+C to copy the selected words, or use Copy all.\n\nImages and recognized text stay on this device.\n",
+      "confidence": 96,
+      "blocktype": 1,
+      "paragraphs": [
+        {
+          "bbox": {
+            "x0": 56,
+            "y0": 57,
+            "x1": 500,
+            "y1": 110
+          },
+          "text": "Image Text Select\n\n",
+          "confidence": 95,
+          "is_ltr": 1,
+          "lines": [
+            {
+              "bbox": {
+                "x0": 56,
+                "y0": 57,
+                "x1": 500,
+                "y1": 110
+              },
+              "text": "Image Text Select\n\n",
+              "confidence": 95,
+              "rowAttributes": {
+                "rowHeight": 54,
+                "descenders": 13,
+                "ascenders": 12
+              },
+              "baseline": {
+                "x0": 56,
+                "y0": 97,
+                "x1": 500,
+                "y1": 98
+              },
+              "words": [
+                {
+                  "bbox": {
+                    "x0": 56,
+                    "y0": 59,
+                    "x1": 208,
+                    "y1": 110
+                  },
+                  "text": "Image",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Image",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 56,
+                        "y0": 59,
+                        "x1": 65,
+                        "y1": 97
+                      },
+                      "text": "I",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 73,
+                        "y0": 69,
+                        "x1": 115,
+                        "y1": 97
+                      },
+                      "text": "m",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 120,
+                        "y0": 69,
+                        "x1": 144,
+                        "y1": 98
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 149,
+                        "y0": 69,
+                        "x1": 177,
+                        "y1": 110
+                      },
+                      "text": "g",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 182,
+                        "y0": 69,
+                        "x1": 208,
+                        "y1": 98
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 225,
+                    "y0": 59,
+                    "x1": 335,
+                    "y1": 98
+                  },
+                  "text": "Text",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Text",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 225,
+                        "y0": 59,
+                        "x1": 255,
+                        "y1": 97
+                      },
+                      "text": "T",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 258,
+                        "y0": 69,
+                        "x1": 284,
+                        "y1": 98
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 286,
+                        "y0": 70,
+                        "x1": 314,
+                        "y1": 97
+                      },
+                      "text": "x",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 316,
+                        "y0": 62,
+                        "x1": 335,
+                        "y1": 98
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 353,
+                    "y0": 57,
+                    "x1": 500,
+                    "y1": 98
+                  },
+                  "text": "Select",
+                  "confidence": 95,
+                  "choices": [
+                    {
+                      "text": "Select",
+                      "confidence": 95
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 353,
+                        "y0": 58,
+                        "x1": 379,
+                        "y1": 98
+                      },
+                      "text": "S",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 383,
+                        "y0": 69,
+                        "x1": 409,
+                        "y1": 98
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 414,
+                        "y0": 57,
+                        "x1": 422,
+                        "y1": 97
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 427,
+                        "y0": 69,
+                        "x1": 453,
+                        "y1": 98
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 456,
+                        "y0": 69,
+                        "x1": 478,
+                        "y1": 98
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 481,
+                        "y0": 62,
+                        "x1": 500,
+                        "y1": 98
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "bbox": {
+            "x0": 53,
+            "y0": 189,
+            "x1": 1012,
+            "y1": 335
+          },
+          "text": "Offline OCR turns the pixels in this sidebar preview into real text.\nTurn on Select text, then drag across a sentence with the mouse.\nPress Ctrl+C to copy the selected words, or use Copy all.\n\n",
+          "confidence": 96,
+          "is_ltr": 1,
+          "lines": [
+            {
+              "bbox": {
+                "x0": 54,
+                "y0": 189,
+                "x1": 1011,
+                "y1": 223
+              },
+              "text": "Offline OCR turns the pixels in this sidebar preview into real text.\n",
+              "confidence": 95,
+              "rowAttributes": {
+                "rowHeight": 34,
+                "descenders": 8,
+                "ascenders": 9
+              },
+              "baseline": {
+                "x0": 54,
+                "y0": 215,
+                "x1": 1011,
+                "y1": 215
+              },
+              "words": [
+                {
+                  "bbox": {
+                    "x0": 54,
+                    "y0": 189,
+                    "x1": 151,
+                    "y1": 215
+                  },
+                  "text": "Offline",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Offline",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 54,
+                        "y0": 191,
+                        "x1": 76,
+                        "y1": 215
+                      },
+                      "text": "O",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 79,
+                        "y0": 189,
+                        "x1": 89,
+                        "y1": 215
+                      },
+                      "text": "f",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 90,
+                        "y0": 189,
+                        "x1": 100,
+                        "y1": 215
+                      },
+                      "text": "f",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 103,
+                        "y0": 189,
+                        "x1": 114,
+                        "y1": 215
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 113,
+                        "y0": 189,
+                        "x1": 124,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 119,
+                        "y0": 198,
+                        "x1": 133,
+                        "y1": 215
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 137,
+                        "y0": 198,
+                        "x1": 151,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 164,
+                    "y0": 191,
+                    "x1": 229,
+                    "y1": 215
+                  },
+                  "text": "OCR",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "OCR",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 164,
+                        "y0": 191,
+                        "x1": 186,
+                        "y1": 215
+                      },
+                      "text": "O",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 190,
+                        "y0": 191,
+                        "x1": 207,
+                        "y1": 215
+                      },
+                      "text": "C",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 212,
+                        "y0": 191,
+                        "x1": 229,
+                        "y1": 215
+                      },
+                      "text": "R",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 239,
+                    "y0": 193,
+                    "x1": 313,
+                    "y1": 215
+                  },
+                  "text": "turns",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "turns",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 239,
+                        "y0": 193,
+                        "x1": 249,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 252,
+                        "y0": 198,
+                        "x1": 266,
+                        "y1": 215
+                      },
+                      "text": "u",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 272,
+                        "y0": 198,
+                        "x1": 281,
+                        "y1": 215
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 277,
+                        "y0": 193,
+                        "x1": 292,
+                        "y1": 215
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 284,
+                        "y0": 198,
+                        "x1": 313,
+                        "y1": 215
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 324,
+                    "y0": 189,
+                    "x1": 370,
+                    "y1": 215
+                  },
+                  "text": "the",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "the",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 324,
+                        "y0": 193,
+                        "x1": 334,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 338,
+                        "y0": 189,
+                        "x1": 352,
+                        "y1": 215
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 356,
+                        "y0": 198,
+                        "x1": 370,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 384,
+                    "y0": 189,
+                    "x1": 464,
+                    "y1": 223
+                  },
+                  "text": "pixels",
+                  "confidence": 90,
+                  "choices": [
+                    {
+                      "text": "pixels",
+                      "confidence": 90
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 384,
+                        "y0": 198,
+                        "x1": 399,
+                        "y1": 223
+                      },
+                      "text": "p",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 403,
+                        "y0": 190,
+                        "x1": 407,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 410,
+                        "y0": 198,
+                        "x1": 424,
+                        "y1": 215
+                      },
+                      "text": "x",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 427,
+                        "y0": 198,
+                        "x1": 441,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 446,
+                        "y0": 189,
+                        "x1": 448,
+                        "y1": 215
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 453,
+                        "y0": 198,
+                        "x1": 464,
+                        "y1": 215
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 476,
+                    "y0": 190,
+                    "x1": 499,
+                    "y1": 215
+                  },
+                  "text": "in",
+                  "confidence": 90,
+                  "choices": [
+                    {
+                      "text": "in",
+                      "confidence": 90
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 476,
+                        "y0": 190,
+                        "x1": 480,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 485,
+                        "y0": 198,
+                        "x1": 499,
+                        "y1": 215
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 511,
+                    "y0": 189,
+                    "x1": 562,
+                    "y1": 215
+                  },
+                  "text": "this",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "this",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 511,
+                        "y0": 193,
+                        "x1": 521,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 525,
+                        "y0": 189,
+                        "x1": 539,
+                        "y1": 215
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 543,
+                        "y0": 190,
+                        "x1": 547,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 551,
+                        "y0": 198,
+                        "x1": 562,
+                        "y1": 215
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 574,
+                    "y0": 189,
+                    "x1": 681,
+                    "y1": 215
+                  },
+                  "text": "sidebar",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "sidebar",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 574,
+                        "y0": 198,
+                        "x1": 585,
+                        "y1": 215
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 588,
+                        "y0": 190,
+                        "x1": 592,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 596,
+                        "y0": 189,
+                        "x1": 611,
+                        "y1": 215
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 616,
+                        "y0": 198,
+                        "x1": 630,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 635,
+                        "y0": 189,
+                        "x1": 650,
+                        "y1": 215
+                      },
+                      "text": "b",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 654,
+                        "y0": 198,
+                        "x1": 667,
+                        "y1": 215
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 672,
+                        "y0": 198,
+                        "x1": 681,
+                        "y1": 215
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 693,
+                    "y0": 190,
+                    "x1": 806,
+                    "y1": 223
+                  },
+                  "text": "preview",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "preview",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 693,
+                        "y0": 198,
+                        "x1": 708,
+                        "y1": 223
+                      },
+                      "text": "p",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 713,
+                        "y0": 198,
+                        "x1": 722,
+                        "y1": 215
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 724,
+                        "y0": 198,
+                        "x1": 738,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 740,
+                        "y0": 198,
+                        "x1": 756,
+                        "y1": 215
+                      },
+                      "text": "v",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 758,
+                        "y0": 190,
+                        "x1": 762,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 766,
+                        "y0": 198,
+                        "x1": 780,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 783,
+                        "y0": 198,
+                        "x1": 806,
+                        "y1": 215
+                      },
+                      "text": "w",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 818,
+                    "y0": 190,
+                    "x1": 873,
+                    "y1": 215
+                  },
+                  "text": "into",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "into",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 818,
+                        "y0": 190,
+                        "x1": 822,
+                        "y1": 215
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 827,
+                        "y0": 198,
+                        "x1": 841,
+                        "y1": 215
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 844,
+                        "y0": 193,
+                        "x1": 854,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 857,
+                        "y0": 198,
+                        "x1": 873,
+                        "y1": 215
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 887,
+                    "y0": 189,
+                    "x1": 936,
+                    "y1": 215
+                  },
+                  "text": "real",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "real",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 887,
+                        "y0": 198,
+                        "x1": 896,
+                        "y1": 215
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 898,
+                        "y0": 198,
+                        "x1": 912,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 907,
+                        "y0": 189,
+                        "x1": 922,
+                        "y1": 215
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 916,
+                        "y0": 189,
+                        "x1": 936,
+                        "y1": 215
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 949,
+                    "y0": 193,
+                    "x1": 1011,
+                    "y1": 215
+                  },
+                  "text": "text.",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "text.",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 949,
+                        "y0": 193,
+                        "x1": 959,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 962,
+                        "y0": 198,
+                        "x1": 976,
+                        "y1": 215
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 979,
+                        "y0": 198,
+                        "x1": 993,
+                        "y1": 215
+                      },
+                      "text": "x",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 988,
+                        "y0": 193,
+                        "x1": 999,
+                        "y1": 215
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 995,
+                        "y0": 193,
+                        "x1": 1011,
+                        "y1": 215
+                      },
+                      "text": ".",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "bbox": {
+                "x0": 53,
+                "y0": 245,
+                "x1": 1012,
+                "y1": 279
+              },
+              "text": "Turn on Select text, then drag across a sentence with the mouse.\n",
+              "confidence": 96,
+              "rowAttributes": {
+                "rowHeight": 30,
+                "descenders": 4,
+                "ascenders": 9
+              },
+              "baseline": {
+                "x0": 53,
+                "y0": 271,
+                "x1": 1012,
+                "y1": 271
+              },
+              "words": [
+                {
+                  "bbox": {
+                    "x0": 53,
+                    "y0": 247,
+                    "x1": 118,
+                    "y1": 271
+                  },
+                  "text": "Turn",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Turn",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 53,
+                        "y0": 247,
+                        "x1": 69,
+                        "y1": 271
+                      },
+                      "text": "T",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 72,
+                        "y0": 254,
+                        "x1": 86,
+                        "y1": 271
+                      },
+                      "text": "u",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 92,
+                        "y0": 254,
+                        "x1": 101,
+                        "y1": 271
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 104,
+                        "y0": 254,
+                        "x1": 118,
+                        "y1": 271
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 131,
+                    "y0": 254,
+                    "x1": 166,
+                    "y1": 271
+                  },
+                  "text": "on",
+                  "confidence": 95,
+                  "choices": [
+                    {
+                      "text": "on",
+                      "confidence": 95
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 131,
+                        "y0": 254,
+                        "x1": 147,
+                        "y1": 271
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 152,
+                        "y0": 254,
+                        "x1": 166,
+                        "y1": 271
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 179,
+                    "y0": 245,
+                    "x1": 266,
+                    "y1": 271
+                  },
+                  "text": "Select",
+                  "confidence": 95,
+                  "choices": [
+                    {
+                      "text": "Select",
+                      "confidence": 95
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 179,
+                        "y0": 247,
+                        "x1": 193,
+                        "y1": 271
+                      },
+                      "text": "S",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 189,
+                        "y0": 245,
+                        "x1": 203,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 197,
+                        "y0": 245,
+                        "x1": 218,
+                        "y1": 271
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 223,
+                        "y0": 254,
+                        "x1": 237,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 241,
+                        "y0": 254,
+                        "x1": 253,
+                        "y1": 271
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 256,
+                        "y0": 249,
+                        "x1": 266,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 277,
+                    "y0": 249,
+                    "x1": 339,
+                    "y1": 275
+                  },
+                  "text": "text,",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "text,",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 277,
+                        "y0": 249,
+                        "x1": 287,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 290,
+                        "y0": 254,
+                        "x1": 304,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 307,
+                        "y0": 254,
+                        "x1": 321,
+                        "y1": 271
+                      },
+                      "text": "x",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 323,
+                        "y0": 249,
+                        "x1": 333,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 335,
+                        "y0": 267,
+                        "x1": 339,
+                        "y1": 275
+                      },
+                      "text": ",",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 351,
+                    "y0": 245,
+                    "x1": 416,
+                    "y1": 271
+                  },
+                  "text": "then",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "then",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 351,
+                        "y0": 249,
+                        "x1": 361,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 365,
+                        "y0": 245,
+                        "x1": 379,
+                        "y1": 271
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 383,
+                        "y0": 254,
+                        "x1": 397,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 402,
+                        "y0": 254,
+                        "x1": 416,
+                        "y1": 271
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 429,
+                    "y0": 245,
+                    "x1": 493,
+                    "y1": 279
+                  },
+                  "text": "drag",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "drag",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 429,
+                        "y0": 245,
+                        "x1": 444,
+                        "y1": 271
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 450,
+                        "y0": 254,
+                        "x1": 459,
+                        "y1": 271
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 461,
+                        "y0": 254,
+                        "x1": 474,
+                        "y1": 271
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 478,
+                        "y0": 254,
+                        "x1": 493,
+                        "y1": 279
+                      },
+                      "text": "g",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 507,
+                    "y0": 254,
+                    "x1": 597,
+                    "y1": 271
+                  },
+                  "text": "across",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "across",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 507,
+                        "y0": 254,
+                        "x1": 520,
+                        "y1": 271
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 524,
+                        "y0": 254,
+                        "x1": 536,
+                        "y1": 271
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 541,
+                        "y0": 254,
+                        "x1": 550,
+                        "y1": 271
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 552,
+                        "y0": 254,
+                        "x1": 568,
+                        "y1": 271
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 563,
+                        "y0": 254,
+                        "x1": 578,
+                        "y1": 271
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 572,
+                        "y0": 254,
+                        "x1": 597,
+                        "y1": 271
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 609,
+                    "y0": 254,
+                    "x1": 622,
+                    "y1": 271
+                  },
+                  "text": "a",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "a",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 609,
+                        "y0": 254,
+                        "x1": 622,
+                        "y1": 271
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 635,
+                    "y0": 249,
+                    "x1": 765,
+                    "y1": 271
+                  },
+                  "text": "sentence",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "sentence",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 635,
+                        "y0": 254,
+                        "x1": 646,
+                        "y1": 271
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 649,
+                        "y0": 254,
+                        "x1": 663,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 668,
+                        "y0": 254,
+                        "x1": 682,
+                        "y1": 271
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 685,
+                        "y0": 249,
+                        "x1": 695,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 698,
+                        "y0": 254,
+                        "x1": 712,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 717,
+                        "y0": 254,
+                        "x1": 731,
+                        "y1": 271
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 735,
+                        "y0": 254,
+                        "x1": 747,
+                        "y1": 271
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 751,
+                        "y0": 254,
+                        "x1": 765,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 777,
+                    "y0": 245,
+                    "x1": 838,
+                    "y1": 271
+                  },
+                  "text": "with",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "with",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 777,
+                        "y0": 254,
+                        "x1": 800,
+                        "y1": 271
+                      },
+                      "text": "w",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 803,
+                        "y0": 246,
+                        "x1": 807,
+                        "y1": 271
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 810,
+                        "y0": 249,
+                        "x1": 820,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 824,
+                        "y0": 245,
+                        "x1": 838,
+                        "y1": 271
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 850,
+                    "y0": 245,
+                    "x1": 896,
+                    "y1": 271
+                  },
+                  "text": "the",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "the",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 850,
+                        "y0": 249,
+                        "x1": 860,
+                        "y1": 271
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 864,
+                        "y0": 245,
+                        "x1": 878,
+                        "y1": 271
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 882,
+                        "y0": 254,
+                        "x1": 896,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 910,
+                    "y0": 254,
+                    "x1": 1012,
+                    "y1": 271
+                  },
+                  "text": "mouse.",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "mouse.",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 910,
+                        "y0": 254,
+                        "x1": 934,
+                        "y1": 271
+                      },
+                      "text": "m",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 938,
+                        "y0": 254,
+                        "x1": 954,
+                        "y1": 271
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 958,
+                        "y0": 254,
+                        "x1": 972,
+                        "y1": 271
+                      },
+                      "text": "u",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 977,
+                        "y0": 254,
+                        "x1": 988,
+                        "y1": 271
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 983,
+                        "y0": 254,
+                        "x1": 998,
+                        "y1": 271
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 991,
+                        "y0": 254,
+                        "x1": 1012,
+                        "y1": 271
+                      },
+                      "text": ".",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "bbox": {
+                "x0": 55,
+                "y0": 301,
+                "x1": 889,
+                "y1": 335
+              },
+              "text": "Press Ctrl+C to copy the selected words, or use Copy all.\n\n",
+              "confidence": 96,
+              "rowAttributes": {
+                "rowHeight": 34,
+                "descenders": 8,
+                "ascenders": 9
+              },
+              "baseline": {
+                "x0": 55,
+                "y0": 327,
+                "x1": 889,
+                "y1": 327
+              },
+              "words": [
+                {
+                  "bbox": {
+                    "x0": 55,
+                    "y0": 303,
+                    "x1": 128,
+                    "y1": 327
+                  },
+                  "text": "Press",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Press",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 55,
+                        "y0": 303,
+                        "x1": 70,
+                        "y1": 327
+                      },
+                      "text": "P",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 74,
+                        "y0": 310,
+                        "x1": 83,
+                        "y1": 327
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 85,
+                        "y0": 310,
+                        "x1": 99,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 103,
+                        "y0": 310,
+                        "x1": 114,
+                        "y1": 327
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 117,
+                        "y0": 310,
+                        "x1": 128,
+                        "y1": 327
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 140,
+                    "y0": 301,
+                    "x1": 233,
+                    "y1": 327
+                  },
+                  "text": "Ctrl+C",
+                  "confidence": 94,
+                  "choices": [
+                    {
+                      "text": "Ctrl+C",
+                      "confidence": 94
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 140,
+                        "y0": 303,
+                        "x1": 157,
+                        "y1": 327
+                      },
+                      "text": "C",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 160,
+                        "y0": 305,
+                        "x1": 170,
+                        "y1": 327
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 174,
+                        "y0": 310,
+                        "x1": 183,
+                        "y1": 327
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 186,
+                        "y0": 301,
+                        "x1": 188,
+                        "y1": 327
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 195,
+                        "y0": 309,
+                        "x1": 210,
+                        "y1": 325
+                      },
+                      "text": "+",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 216,
+                        "y0": 303,
+                        "x1": 233,
+                        "y1": 327
+                      },
+                      "text": "C",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 245,
+                    "y0": 305,
+                    "x1": 274,
+                    "y1": 327
+                  },
+                  "text": "to",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "to",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 245,
+                        "y0": 305,
+                        "x1": 255,
+                        "y1": 327
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 258,
+                        "y0": 310,
+                        "x1": 274,
+                        "y1": 327
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 287,
+                    "y0": 310,
+                    "x1": 357,
+                    "y1": 335
+                  },
+                  "text": "copy",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "copy",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 287,
+                        "y0": 310,
+                        "x1": 299,
+                        "y1": 327
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 303,
+                        "y0": 310,
+                        "x1": 319,
+                        "y1": 327
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 324,
+                        "y0": 310,
+                        "x1": 339,
+                        "y1": 335
+                      },
+                      "text": "p",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 341,
+                        "y0": 310,
+                        "x1": 357,
+                        "y1": 335
+                      },
+                      "text": "y",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 367,
+                    "y0": 301,
+                    "x1": 413,
+                    "y1": 327
+                  },
+                  "text": "the",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "the",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 367,
+                        "y0": 305,
+                        "x1": 377,
+                        "y1": 327
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 381,
+                        "y0": 301,
+                        "x1": 395,
+                        "y1": 327
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 399,
+                        "y0": 310,
+                        "x1": 413,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 426,
+                    "y0": 301,
+                    "x1": 545,
+                    "y1": 327
+                  },
+                  "text": "selected",
+                  "confidence": 95,
+                  "choices": [
+                    {
+                      "text": "selected",
+                      "confidence": 95
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 426,
+                        "y0": 310,
+                        "x1": 437,
+                        "y1": 327
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 440,
+                        "y0": 310,
+                        "x1": 454,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 459,
+                        "y0": 301,
+                        "x1": 461,
+                        "y1": 327
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 466,
+                        "y0": 310,
+                        "x1": 480,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 484,
+                        "y0": 310,
+                        "x1": 496,
+                        "y1": 327
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 499,
+                        "y0": 305,
+                        "x1": 509,
+                        "y1": 327
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 512,
+                        "y0": 310,
+                        "x1": 526,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 530,
+                        "y0": 301,
+                        "x1": 545,
+                        "y1": 327
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 558,
+                    "y0": 301,
+                    "x1": 653,
+                    "y1": 331
+                  },
+                  "text": "words,",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "words,",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 558,
+                        "y0": 310,
+                        "x1": 581,
+                        "y1": 327
+                      },
+                      "text": "w",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 584,
+                        "y0": 310,
+                        "x1": 600,
+                        "y1": 327
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 605,
+                        "y0": 310,
+                        "x1": 614,
+                        "y1": 327
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 616,
+                        "y0": 301,
+                        "x1": 631,
+                        "y1": 327
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 625,
+                        "y0": 301,
+                        "x1": 639,
+                        "y1": 331
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 636,
+                        "y0": 310,
+                        "x1": 653,
+                        "y1": 331
+                      },
+                      "text": ",",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 666,
+                    "y0": 310,
+                    "x1": 696,
+                    "y1": 327
+                  },
+                  "text": "or",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "or",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 666,
+                        "y0": 310,
+                        "x1": 682,
+                        "y1": 327
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 687,
+                        "y0": 310,
+                        "x1": 696,
+                        "y1": 327
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 707,
+                    "y0": 310,
+                    "x1": 754,
+                    "y1": 327
+                  },
+                  "text": "use",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "use",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 707,
+                        "y0": 310,
+                        "x1": 721,
+                        "y1": 327
+                      },
+                      "text": "u",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 726,
+                        "y0": 310,
+                        "x1": 737,
+                        "y1": 327
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 740,
+                        "y0": 310,
+                        "x1": 754,
+                        "y1": 327
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 767,
+                    "y0": 303,
+                    "x1": 842,
+                    "y1": 335
+                  },
+                  "text": "Copy",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Copy",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 767,
+                        "y0": 303,
+                        "x1": 784,
+                        "y1": 327
+                      },
+                      "text": "C",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 788,
+                        "y0": 310,
+                        "x1": 804,
+                        "y1": 327
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 809,
+                        "y0": 310,
+                        "x1": 824,
+                        "y1": 335
+                      },
+                      "text": "p",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 826,
+                        "y0": 310,
+                        "x1": 842,
+                        "y1": 335
+                      },
+                      "text": "y",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 853,
+                    "y0": 301,
+                    "x1": 889,
+                    "y1": 327
+                  },
+                  "text": "all.",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "all.",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 853,
+                        "y0": 301,
+                        "x1": 860,
+                        "y1": 327
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 853,
+                        "y0": 310,
+                        "x1": 866,
+                        "y1": 327
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 871,
+                        "y0": 301,
+                        "x1": 873,
+                        "y1": 327
+                      },
+                      "text": "l",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 879,
+                        "y0": 301,
+                        "x1": 889,
+                        "y1": 327
+                      },
+                      "text": ".",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "bbox": {
+            "x0": 55,
+            "y0": 357,
+            "x1": 754,
+            "y1": 391
+          },
+          "text": "Images and recognized text stay on this device.\n",
+          "confidence": 96,
+          "is_ltr": 1,
+          "lines": [
+            {
+              "bbox": {
+                "x0": 55,
+                "y0": 357,
+                "x1": 754,
+                "y1": 391
+              },
+              "text": "Images and recognized text stay on this device.\n",
+              "confidence": 96,
+              "rowAttributes": {
+                "rowHeight": 34,
+                "descenders": 8,
+                "ascenders": 9
+              },
+              "baseline": {
+                "x0": 55,
+                "y0": 383,
+                "x1": 754,
+                "y1": 383
+              },
+              "words": [
+                {
+                  "bbox": {
+                    "x0": 55,
+                    "y0": 359,
+                    "x1": 158,
+                    "y1": 391
+                  },
+                  "text": "Images",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "Images",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 55,
+                        "y0": 359,
+                        "x1": 58,
+                        "y1": 383
+                      },
+                      "text": "I",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 64,
+                        "y0": 366,
+                        "x1": 88,
+                        "y1": 383
+                      },
+                      "text": "m",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 92,
+                        "y0": 366,
+                        "x1": 105,
+                        "y1": 383
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 109,
+                        "y0": 366,
+                        "x1": 124,
+                        "y1": 391
+                      },
+                      "text": "g",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 129,
+                        "y0": 366,
+                        "x1": 143,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 147,
+                        "y0": 366,
+                        "x1": 158,
+                        "y1": 383
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 170,
+                    "y0": 357,
+                    "x1": 221,
+                    "y1": 383
+                  },
+                  "text": "and",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "and",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 170,
+                        "y0": 366,
+                        "x1": 183,
+                        "y1": 383
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 188,
+                        "y0": 366,
+                        "x1": 202,
+                        "y1": 383
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 206,
+                        "y0": 357,
+                        "x1": 221,
+                        "y1": 383
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 236,
+                    "y0": 357,
+                    "x1": 396,
+                    "y1": 391
+                  },
+                  "text": "recognized",
+                  "confidence": 94,
+                  "choices": [
+                    {
+                      "text": "recognized",
+                      "confidence": 94
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 236,
+                        "y0": 366,
+                        "x1": 245,
+                        "y1": 383
+                      },
+                      "text": "r",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 247,
+                        "y0": 366,
+                        "x1": 261,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 265,
+                        "y0": 366,
+                        "x1": 277,
+                        "y1": 383
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 281,
+                        "y0": 366,
+                        "x1": 297,
+                        "y1": 383
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 301,
+                        "y0": 366,
+                        "x1": 316,
+                        "y1": 391
+                      },
+                      "text": "g",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 313,
+                        "y0": 357,
+                        "x1": 328,
+                        "y1": 391
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 322,
+                        "y0": 358,
+                        "x1": 344,
+                        "y1": 383
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 347,
+                        "y0": 366,
+                        "x1": 361,
+                        "y1": 383
+                      },
+                      "text": "z",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 363,
+                        "y0": 366,
+                        "x1": 377,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 381,
+                        "y0": 357,
+                        "x1": 396,
+                        "y1": 383
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 409,
+                    "y0": 361,
+                    "x1": 465,
+                    "y1": 383
+                  },
+                  "text": "text",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "text",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 409,
+                        "y0": 361,
+                        "x1": 419,
+                        "y1": 383
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 422,
+                        "y0": 366,
+                        "x1": 436,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 439,
+                        "y0": 366,
+                        "x1": 453,
+                        "y1": 383
+                      },
+                      "text": "x",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 455,
+                        "y0": 361,
+                        "x1": 465,
+                        "y1": 383
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 477,
+                    "y0": 361,
+                    "x1": 534,
+                    "y1": 391
+                  },
+                  "text": "stay",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "stay",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 477,
+                        "y0": 366,
+                        "x1": 488,
+                        "y1": 383
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 490,
+                        "y0": 361,
+                        "x1": 500,
+                        "y1": 383
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 503,
+                        "y0": 366,
+                        "x1": 516,
+                        "y1": 383
+                      },
+                      "text": "a",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 518,
+                        "y0": 366,
+                        "x1": 534,
+                        "y1": 391
+                      },
+                      "text": "y",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 545,
+                    "y0": 366,
+                    "x1": 580,
+                    "y1": 383
+                  },
+                  "text": "on",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "on",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 545,
+                        "y0": 366,
+                        "x1": 561,
+                        "y1": 383
+                      },
+                      "text": "o",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 566,
+                        "y0": 366,
+                        "x1": 580,
+                        "y1": 383
+                      },
+                      "text": "n",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 592,
+                    "y0": 357,
+                    "x1": 643,
+                    "y1": 383
+                  },
+                  "text": "this",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "this",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 592,
+                        "y0": 361,
+                        "x1": 602,
+                        "y1": 383
+                      },
+                      "text": "t",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 606,
+                        "y0": 357,
+                        "x1": 620,
+                        "y1": 383
+                      },
+                      "text": "h",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 624,
+                        "y0": 358,
+                        "x1": 628,
+                        "y1": 383
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 632,
+                        "y0": 366,
+                        "x1": 643,
+                        "y1": 383
+                      },
+                      "text": "s",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                },
+                {
+                  "bbox": {
+                    "x0": 655,
+                    "y0": 357,
+                    "x1": 754,
+                    "y1": 383
+                  },
+                  "text": "device.",
+                  "confidence": 96,
+                  "choices": [
+                    {
+                      "text": "device.",
+                      "confidence": 96
+                    }
+                  ],
+                  "font_name": "",
+                  "symbols": [
+                    {
+                      "bbox": {
+                        "x0": 655,
+                        "y0": 357,
+                        "x1": 670,
+                        "y1": 383
+                      },
+                      "text": "d",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 675,
+                        "y0": 366,
+                        "x1": 689,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 684,
+                        "y0": 357,
+                        "x1": 699,
+                        "y1": 383
+                      },
+                      "text": "v",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 691,
+                        "y0": 358,
+                        "x1": 713,
+                        "y1": 383
+                      },
+                      "text": "i",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 717,
+                        "y0": 366,
+                        "x1": 729,
+                        "y1": 383
+                      },
+                      "text": "c",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 726,
+                        "y0": 357,
+                        "x1": 741,
+                        "y1": 383
+                      },
+                      "text": "e",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    },
+                    {
+                      "bbox": {
+                        "x0": 733,
+                        "y0": 366,
+                        "x1": 754,
+                        "y1": 383
+                      },
+                      "text": ".",
+                      "confidence": 99,
+                      "is_superscript": 0,
+                      "is_subscript": 0,
+                      "is_dropcap": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layoutBlocks": null,
+  "version": "5.1.0-288-g2a9c1",
+  "debug": null,
+  "rotateRadians": 0
+}

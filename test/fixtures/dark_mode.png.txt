@@ -1,0 +1,3 @@
+Dark screenshots still work.
+Light text on a dark panel is recognized locally.
+Selection highlights stay visible in both themes.

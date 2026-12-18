@@ -1,0 +1,4 @@
+DeepSeek Harness 支持本地 OCR 识别。
+Tesseract.js 版本 7.0 在浏览器中运行。
+选择 PNG、JPEG、WebP 或 BMP 图片。
+Copy all 可以一次复制全部文字。

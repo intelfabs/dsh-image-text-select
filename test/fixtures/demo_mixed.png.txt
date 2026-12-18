@@ -1,0 +1,4 @@
+DeepSeek Harness + Local OCR
+在右侧边栏中选中图片文字，然后按 Ctrl+C 复制。
+Tesseract.js 7.0 在 Web Worker 中运行，支持 eng 和 chi_sim 两种语言。
+Try Copy all 可以复制全部识别结果，图片不会离开浏览器。

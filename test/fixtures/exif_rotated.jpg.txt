@@ -1,0 +1,3 @@
+EXIF orientation
+Display this upright
+Rotate then recognize

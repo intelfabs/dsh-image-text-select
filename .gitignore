@@ -1,0 +1,32 @@
+# Local/private verification data: never publish
+backups/
+evidence/
+test-results/
+/demo_chinese.png
+/demo_mixed.png
+/demo_screenshot.png
+/no_text.png
+scripts/restart-desktop-verification.ps1
+.scratch/
+.ptc-repl-*
+
+# Dependencies and generated build/package outputs
+node_modules/
+lib/
+dist/
+assets/runtime/
+assets/lang/
+assets/runtime-manifest.json
+assets/build-info.json
+*.tgz
+*.log
+
+# Nested upstream reference clone metadata (the checked-out files are vendored)
+vendor/upstream-preview-image/.git/
+
+# Local tooling
+.vscode/
+.idea/
+*.local
+.env
+.env.*

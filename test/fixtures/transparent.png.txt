@@ -1,0 +1,2 @@
+Transparent background
+Opaque text stays readable.

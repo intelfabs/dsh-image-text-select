@@ -1,0 +1,5 @@
+Image Text Select
+Offline OCR turns the pixels in this sidebar preview into real text.
+Turn on Select text, then drag across a sentence with the mouse.
+Press Ctrl+C to copy the selected words, or use Copy all.
+Images and recognized text stay on this device.

@@ -1,0 +1,4 @@
+Offline OCR turns pixels into text.
+Select a word, drag across a sentence, or copy everything.
+The image and its text stay on this device.
+Small labels and numbered lists are supported too.

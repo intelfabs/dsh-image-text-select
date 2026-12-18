@@ -1,0 +1,6 @@
+# dsh-image-text-select bundle patch: one plugin row.
+# The host half registers the authenticated local OCR asset route; the client
+# half registers the right-sidebar image renderer and its selection overlay.
+- insert:
+    - id: dsh-image-text-select
+      name: dsh-image-text-select

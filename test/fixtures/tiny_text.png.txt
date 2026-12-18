@@ -1,0 +1,3 @@
+Tiny text is difficult to recognize.
+This fixture records real degradation.
+Small glyphs may be misread.

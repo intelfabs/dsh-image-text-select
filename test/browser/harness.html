@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>dsh-image-text-select browser harness</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #e8ecf2; color: #1f2329; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+    body { min-height: 100dvh; display: flex; justify-content: center; align-items: stretch; }
+    #app { width: min(760px, 100vw); height: 100dvh; max-height: 900px; min-height: 0; display: flex; flex-direction: column; background: #fff; box-shadow: 0 8px 36px rgba(20, 32, 52, .16); overflow: hidden; }
+    .harness-message { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 14px; color: #546174; }
+    .harness-message.error { color: #b42318; white-space: pre-wrap; }
+    @media (max-width: 500px) { #app { width: 100vw; max-height: none; height: 100dvh; box-shadow: none; } body { background: #fff; } }
+  </style>
+</head>
+<body>
+  <main id="app"><div class="harness-message">Loading harness…</div></main>
+  <script src="/react.development.js"></script>
+  <script src="/react-dom.development.js"></script>
+  <script>
+    window.__ModuleLoader__ = { load(registration) { window.__itsRegistration = registration; } };
+  </script>
+  <script src="/plugins/dsh-image-text-select/client.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      let locale = params.get("lang") === "zh" ? "zh" : "en";
+      let dictionaries = {};
+      const fallback = {
+        loading: "Loading image…",
+        waiting: "Waiting for image bytes…",
+        failed: "This image could not be displayed.",
+        unsupported: "Unsupported image format.",
+        preview: "Image preview",
+        image: "Image",
+        imageAlt: "Image preview: {name}",
+        selectText: "Select text",
+        doneSelecting: "Done",
+        copyAll: "Copy all",
+        controls: "Image controls",
+        ocrControls: "OCR controls",
+        ocrOverlay: "Selectable OCR text",
+        zoomIn: "Zoom in", zoomOut: "Zoom out", zoomValue: "Zoom {percent}%", actualSize: "Actual size",
+        fit: "Fit", fitWidth: "Fit width", rotate: "Rotate", fullscreen: "Full screen", exitFullscreen: "Exit full screen",
+        hint: "",
+      };
+      const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, key) =>
+        values && Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : whole);
+      const t = (key, values) => fill(dictionaries[locale]?.[key] ?? dictionaries.en?.[key] ?? fallback[key] ?? key, values);
+
+      if (params.get("assetBase")) {
+        globalThis.__DSH_IMAGE_TEXT_SELECT_ASSET_BASE__ = new URL(params.get("assetBase"), location.href).href;
+      }
+      if (params.get("debug") === "1") globalThis.__DSH_IMAGE_TEXT_SELECT_DEBUG__ = true;
+
+      const registration = window.__itsRegistration;
+      if (!registration || registration.id !== "dsh-image-text-select") {
+        document.getElementById("app").innerHTML = '<div class="harness-message error">Plugin registration missing.</div>';
+        return;
+      }
+      const plugin = registration.factory((name) => {
+        if (name === "react") return window.React;
+        throw new Error("Unexpected platform module: " + name);
+      });
+      let slot = null;
+      const previews = [];
+      const ctx = {
+        locale: {
+          bind: () => t,
+          register(namespace, next) { dictionaries = next; return () => {}; },
+        },
+        documentPreviews: {
+          register(definition) { previews.push(definition); return () => {}; },
+        },
+        slots: {
+          inject(name, factory) { return factory(); },
+          register(options, component) { slot = { options, component }; return () => {}; },
+        },
+        effect(factory) { return factory(); },
+      };
+      plugin.apply(ctx);
+      window.__harnessInfo = {
+        preview: previews[0]?.id,
+        extensions: previews[0]?.extensions,
+        slot: slot?.options?.name,
+        slotKey: slot?.options?.key,
+        locale,
+      };
+
+      const initialName = params.get("fixture") || "demo_screenshot.png";
+      function Harness() {
+        const [entry, setEntry] = React.useState(null);
+        const [error, setError] = React.useState("");
+        const loadFixture = React.useCallback(async (name) => {
+          setError("");
+          try {
+            const response = await fetch("/fixtures/" + encodeURIComponent(name), { cache: "no-store" });
+            if (!response.ok) throw new Error("Fixture fetch failed: " + response.status);
+            const buffer = await response.arrayBuffer();
+            setEntry({ name, data: new Uint8Array(buffer), revision: (Date.now() + Math.random()) });
+          } catch (reason) {
+            setError(String(reason));
+          }
+        }, []);
+        const loadBytes = React.useCallback((name, bytes) => {
+          setError("");
+          const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+          setEntry({ name, data, revision: Date.now() + Math.random() });
+        }, []);
+        React.useEffect(() => { void loadFixture(initialName); }, [loadFixture]);
+        React.useEffect(() => {
+          window.__harness = {
+            loadFixture,
+            loadBytes,
+            getEntry: () => entry,
+            previews,
+            slot,
+            plugin,
+            locale,
+            t,
+          };
+        }, [entry, loadFixture, loadBytes]);
+        if (error) return React.createElement("div", { className: "harness-message error", role: "alert" }, error);
+        if (!entry) return React.createElement("div", { className: "harness-message" }, "Loading fixture…");
+        return React.createElement(slot.component, {
+          content: { kind: "bytes", data: entry.data },
+          resourceAddress: "dsh-resource://file/session/test/" + entry.name,
+          useResource: () => ({ value: { absolutePath: entry.name, bytes: entry.data.length } }),
+          t,
+        });
+      }
+
+      window.__reactRoot = ReactDOM.createRoot(document.getElementById("app"));
+      window.__reactRoot.render(React.createElement(Harness));
+    })();
+  </script>
+</body>
+</html>

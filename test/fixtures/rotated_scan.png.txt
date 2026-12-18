@@ -1,0 +1,2 @@
+Slight rotation is best effort.
+Clear upright text is the primary target.
