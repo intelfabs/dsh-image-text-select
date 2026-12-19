@@ -1,6 +1,6 @@
 {
   "name": "dsh-image-text-select",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Invisible local OCR for DeepSeek Harness's stock image viewer: native selection/copy, original image gestures, and opt-in downloadable Tesseract language packs managed outside the viewer.",
   "type": "module",
   "license": "MIT",
@@ -50,7 +50,8 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.3"
   },
   "dsh": {
     "bundle": {

@@ -2,6 +2,18 @@
 
 All notable changes to `dsh-image-text-select` are recorded here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-20
+
+### Added
+
+- Declared the minimum supported DSH host in `package.json` as `engines.dsh: ">=0.2.3"`. DSH and dshmarket compatibility checks now accept DSH 0.2.3 and newer and reject older hosts.
+- All three plugin HTTP routes already register with `auth: "required"`. On DSH 0.2.3 and newer this enforces host route admission without changing route paths, handlers, authentication, or origin behavior.
+
+### Changed
+
+- Release metadata and documentation only; the OCR, selection overlay, caching, settings UI, and language-pack runtime code are identical to v0.4.0. Upgrading does not invalidate installed language packs or OCR result caches.
+- The package now qualifies for removal of the catalog's HTTP-route risk disclosure. The disclosure stays in the catalog until the updated npm release is published and the listing PR is merged.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added
