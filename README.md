@@ -8,6 +8,20 @@ The plugin no longer registers a document renderer, sidebar slot, React viewer, 
 
 Language management lives in a separate plugin-owned **Settings → OCR Languages** section (and is registered through DSH's supported `settings.section` slot). It never adds download buttons, progress bars, OCR menus, or language controls to the stock image viewer.
 
+## Install
+
+### From dshmarket
+
+Open dshmarket in DSH, search for `dsh-image-text-select` (or `intelfabs/dsh-image-text-select`), and choose **Install**. The listing installs the prebuilt npm package; no compiler or install script is needed.
+
+### From the command line
+
+```sh
+dsh plugin --profile desktop add dsh-image-text-select
+```
+
+Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then restart DSH so the host half activates. pnpm may hold a newly published npm version for up to 24 hours; as the author, you can install this exact release immediately with `dsh plugin --profile desktop add dsh-image-text-select@0.4.0`.
+
 ## What v0.4.0 adds
 
 - **Opt-in Tesseract language packs:** English and Simplified Chinese remain bundled and work offline out of the box. German, French, Spanish, Italian, Portuguese, Japanese, Korean, Russian, Dutch, and Vietnamese can be downloaded individually from a pinned catalog.
@@ -152,7 +166,7 @@ npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.4.0.tgz
 - Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
 - The stock E2E uses `test/browser/harness.html`, a replica of the stock `ImageBody` DOM and its zoom/pan/menu facts measured from DSH 0.3.0-rc.4. The language E2E uses the same real Chromium/Tesseract worker, the real host downloader/routes with a deterministic upstream emulator serving the actual pinned German model bytes, a management surface rendered from the captured `settings.section` outside the viewer, and real IndexedDB/Clipboard/download checks. Verification results are recorded in [VERIFY.md](VERIFY.md); raw evidence is retained locally and is not committed or published.
 
-## Install / upgrade from 0.3.0
+## Local tarball install / upgrade from 0.3.0
 
 The profile's dependency is upgraded from the local tarball:
 
