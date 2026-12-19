@@ -220,6 +220,9 @@ export function normalizeTesseractResult(rawData, meta) {
     engine: OCR_ENGINE,
     engineVersion: meta.engineVersion ?? OCR_ENGINE_VERSION,
     languages,
+    ...(typeof meta.modelFingerprint === "string" && meta.modelFingerprint !== ""
+      ? { languageFingerprint: meta.modelFingerprint }
+      : {}),
     source: {
       hash: meta.hash,
       mime: meta.mime,

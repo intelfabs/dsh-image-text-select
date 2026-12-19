@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { LANGUAGE_CATALOG, LANGUAGE_CATALOG_VERSION, validateLanguageCatalog } from "../src/host/catalog.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(ROOT);
@@ -15,6 +16,7 @@ if (pkg.devDependencies["tesseract.js"] !== tessPkg.version || pkg.devDependenci
   throw new Error(`Pinned Tesseract versions drifted: package=${pkg.devDependencies["tesseract.js"]}/${pkg.devDependencies["tesseract.js-core"]}, installed=${tessPkg.version}/${corePkg.version}`);
 }
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
+const catalog = validateLanguageCatalog(LANGUAGE_CATALOG).entries;
 
 await rm("lib", { recursive: true, force: true });
 await rm("assets/runtime", { recursive: true, force: true });
@@ -94,6 +96,18 @@ for (const def of assetDefs) {
     license: def.license,
   };
 }
+for (const entry of catalog) {
+  const file = `lang/${entry.code}.traineddata.gz`;
+  const bundledFile = files[file];
+  if (entry.bundled) {
+    if (!bundledFile) throw new Error(`Bundled language ${entry.code} is missing from assets.`);
+    if (bundledFile.bytes !== entry.bytes || bundledFile.sha256 !== entry.sha256) {
+      throw new Error(`Bundled language ${entry.code} does not match the pinned catalog.`);
+    }
+  } else if (bundledFile || assetDefs.some((def) => def.file === file)) {
+    throw new Error(`Downloadable language ${entry.code} must not be bundled in the package.`);
+  }
+}
 
 const runtimeInfo = {
   schema: 1,
@@ -101,6 +115,8 @@ const runtimeInfo = {
   engine: `tesseract.js@${tessPkg.version}`,
   core: `tesseract.js-core@${corePkg.version}`,
   languages: ["eng", "chi_sim"],
+  catalogVersion: LANGUAGE_CATALOG_VERSION,
+  downloadableLanguages: catalog.filter((entry) => !entry.bundled).map((entry) => entry.code),
   modelFlavor: "4.0.0_best_int",
   files,
 };
@@ -114,7 +130,9 @@ await writeFile(
     "",
   ].join("\n"),
 );
-await copyFile("src/host/index.js", "lib/index.js");
+for (const hostFile of ["index.js", "catalog.js", "language-pack-manager.js", "language-routes.js"]) {
+  await copyFile(`src/host/${hostFile}`, `lib/${hostFile}`);
+}
 
 // Bundle our ESM/JSX source and Tesseract's browser client into one classic
 // script wrapped in the DSH ModuleLoader registration format. React remains
@@ -127,7 +145,7 @@ const clientBuild = await build({
   target: ["es2020"],
   external: ["react"],
   write: false,
-  loader: { ".js": "jsx" },
+  loader: { ".js": "jsx", ".jsx": "jsx" },
   jsx: "transform",
   legalComments: "none",
   logLevel: "silent",

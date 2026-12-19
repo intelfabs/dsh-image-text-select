@@ -63,6 +63,13 @@
       "expected": "EXIF orientation\nDisplay this upright\nRotate then recognize"
     },
     {
+      "name": "german_paragraph.png",
+      "kind": "text",
+      "width": 1080,
+      "height": 310,
+      "expected": "Deutsch wird jetzt lokal erkannt.\nSprachpakete werden nur bei Bedarf geladen.\nEnglish text still works together with German.\nBilder und Texte bleiben auf diesem Gerät."
+    },
+    {
       "name": "mixed_zh_en.png",
       "kind": "text",
       "width": 1160,

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import vm from "node:vm";
 import { apply as applyHost, assetResponse, ASSET_ROUTE } from "../../lib/index.js";
 import { ASSET_FILES } from "../../lib/asset-manifest.js";
@@ -59,20 +61,27 @@ function loadClient() {
   };
   vm.runInContext(SOURCE, vm.createContext(sandbox));
   assert.ok(definition, "client must call window.__ModuleLoader__.load");
+  const reactStub = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useEffect: () => {},
+    useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
+    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+  };
   const exports = definition.factory((name) => {
+    if (name === "react") return reactStub;
     throw new Error(`unexpected platform module: ${name}`);
   });
   return { exports, definition, created };
 }
 
-test("client bundle is a dependency-free ModuleLoader classic script and registers no viewer override", () => {
+test("client bundle uses React only for the plugin settings section and registers no viewer override", () => {
   assert.match(SOURCE, /^\/\* dsh-image-text-select/);
   assert.match(SOURCE, /window\.__ModuleLoader__\.load\(\{/);
   const required = [...new Set([...SOURCE.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(required, [], "new architecture requires no host platform modules at all");
+  assert.deepEqual(required, ["react"], "React renders the Settings section; no other platform module is required");
   assert.doesNotMatch(SOURCE, /react-dom/);
   assert.doesNotMatch(SOURCE, /documentPreviews\.register/);
-  assert.doesNotMatch(SOURCE, /slots\.register/);
+  assert.match(SOURCE, /settings\.section/);
   assert.doesNotMatch(SOURCE, /dsh-ip-/);
   assert.doesNotMatch(SOURCE, /dsh-its-(progress|retry|menu|ocrbar|sr)/);
   assert.match(SOURCE, /_dsh-image-text-select\/assets\//);
@@ -81,30 +90,56 @@ test("client bundle is a dependency-free ModuleLoader classic script and registe
   const { definition, exports } = loadClient();
   assert.equal(definition.id, "dsh-image-text-select");
   assert.equal(typeof exports.apply, "function");
-  assert.deepEqual([...exports.inject], []);
+  assert.deepEqual([...exports.inject], ["slots", "locale"]);
 });
 
-test("apply installs only the invisible enhancer effect; stock renderer and right-click target stay untouched", () => {
+test("apply starts invisible OCR and registers only the plugin-owned settings.section", () => {
   const { exports, created } = loadClient();
   const effects = [];
+  const registrations = [];
+  const dictionaries = {};
   const ctx = {
-    // Deliberately no locale, documentPreviews, or slots services: apply must
-    // not depend on replacing the stock renderer.
     effect: (factory, label) => {
       const dispose = factory();
       effects.push({ label, dispose });
       return dispose;
     },
+    locale: {
+      register: (namespace, value) => {
+        dictionaries[namespace] = value;
+        return () => {};
+      },
+      bind: (namespace) => (key) => dictionaries[namespace]?.en?.[key] ?? key,
+    },
+    slots: {
+      inject: (name, factory) => {
+        assert.equal(name, "settings.section");
+        return factory();
+      },
+      register: (options, component) => {
+        registrations.push({ options, component });
+        return () => {};
+      },
+    },
   };
   const enhancer = exports.apply(ctx);
-  assert.equal(effects.length, 1);
+  assert.equal(effects.length, 2);
   assert.match(effects[0].label, /invisible OCR/);
   assert.equal(typeof effects[0].dispose, "function");
+  assert.match(effects[1].label, /settings copy/);
   assert.equal(typeof enhancer.start, "function");
   assert.equal(typeof enhancer.stop, "function");
   assert.equal(enhancer.diagnostics.imagesSeen, 0);
+  assert.equal(registrations.length, 1);
+  assert.equal(registrations[0].options.name, "settings.section");
+  assert.equal(registrations[0].options.id, "dsh-image-text-select");
+  assert.equal(registrations[0].options.module, "dsh-image-text-select");
+  assert.equal(registrations[0].options.locale, "imageTextSelectLanguages");
+  assert.equal(registrations[0].options.label(), "OCR Languages");
+  assert.equal(typeof registrations[0].component, "function");
   assert.ok(created.some((tag) => tag.textContent.includes("[data-its-overlay]")));
   assert.ok(created.some((tag) => tag.dataset.pluginCss === STYLE_TAG_ID));
+  assert.ok(created.some((tag) => tag.dataset.pluginCss === "dsh-image-text-select/languages.css"));
   effects[0].dispose();
 });
 
@@ -206,25 +241,35 @@ test("context-menu forwarding retargets a transparent token to the original stoc
   assert.equal(forwardContextMenuEvent({ img }, other, { MouseEvent: FakeMouseEvent }), false);
 });
 
-test("host route is authenticated, read-only, and allow-list based", () => {
-  let route;
-  let disposed = false;
+test("host routes are authenticated: immutable assets, management API, and catalog-validated models", () => {
+  const routes = [];
+  const disposed = [];
   const ctx = {
-    effect: (fn) => fn(),
+    effect: (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === "function") disposed.push(cleanup);
+      return cleanup;
+    },
     webServer: {
       register: (value) => {
-        route = value;
-        return () => { disposed = true; };
+        routes.push(value);
+        return () => {};
       },
     },
   };
-  applyHost(ctx);
-  assert.equal(route.kind, "prefix");
-  assert.equal(route.path, "/_dsh-image-text-select/assets");
-  assert.equal(route.auth, "required");
-  assert.equal(typeof route.resource, "function");
+  applyHost(ctx, { cacheDir: path.join(os.tmpdir(), "dsh-its-unit-host-routes") });
+  assert.equal(routes.length, 3);
+  const assetRoute = routes.find((route) => route.path === "/_dsh-image-text-select/assets");
+  const apiRoute = routes.find((route) => route.path === "/_dsh-image-text-select/languages");
+  const modelRoute = routes.find((route) => route.path === "/_dsh-image-text-select/language-models");
+  for (const route of [assetRoute, apiRoute, modelRoute]) {
+    assert.equal(route.kind, "prefix");
+    assert.equal(route.auth, "required");
+  }
+  assert.equal(typeof assetRoute.resource, "function");
+  assert.equal(typeof apiRoute.handler, "function");
+  assert.equal(typeof modelRoute.resource, "function");
   assert.equal(ASSET_ROUTE, "/_dsh-image-text-select/assets/");
-  assert.equal(disposed, false);
   assert.deepEqual(Object.keys(ASSET_FILES).sort(), [
     "lang/chi_sim.traineddata.gz",
     "lang/eng.traineddata.gz",

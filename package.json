@@ -1,7 +1,7 @@
 {
   "name": "dsh-image-text-select",
-  "version": "0.3.0",
-  "description": "Invisible local OCR for DeepSeek Harness's stock image viewer: native selection/copy, original image gestures, and the stock right-click image menu.",
+  "version": "0.4.0",
+  "description": "Invisible local OCR for DeepSeek Harness's stock image viewer: native selection/copy, original image gestures, and opt-in downloadable Tesseract language packs managed outside the viewer.",
   "type": "module",
   "license": "MIT",
   "author": "intelfabs",
@@ -60,7 +60,10 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
-        "@deepseek-ai/dsh-client-ui-sidebar-right"
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     },
     "compatibility": {
@@ -72,8 +75,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test test/unit/*.test.mjs",
-    "test:e2e": "node test/browser/e2e.mjs",
-    "test:all": "node --test test/unit/*.test.mjs && node test/browser/e2e.mjs",
+    "test:e2e": "node test/browser/e2e.mjs && node test/browser/e2e-languages.mjs",
+    "test:all": "node --test test/unit/*.test.mjs && npm run test:e2e",
     "fixtures": "python scripts/make-fixtures.py",
     "pack:local": "node scripts/pack.mjs"
   },

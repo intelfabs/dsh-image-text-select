@@ -1,12 +1,16 @@
 /**
  * Client entry: invisible OCR enhancement for DSH's stock image viewer.
  *
- * Deliberately no document renderer, sidebar slot, locale strings, React
- * components, toolbars, progress indicators, or menus are registered. DSH's
- * built-in image body remains the viewer. The enhancer only observes it and
- * adds a transparent text layer after automatic local OCR completes.
+ * Deliberately no document renderer, viewer toolbar, OCR menu, or replacement
+ * viewer is registered. DSH's built-in image body remains the viewer. The
+ * enhancer only observes it and adds a transparent text layer after automatic
+ * local OCR completes. Language-pack management is a separate plugin-owned
+ * `settings.section` rendered by Settings and the Plugins page outside the
+ * stock viewer.
  */
+import * as React from "react";
 import { installStyle, STYLE_TAG_ID } from "./styles.js";
+import { installManagementStyle, MANAGEMENT_STYLE_TAG_ID } from "./management-styles.js";
 import {
   createStockOcrEnhancer,
   isImageReady,
@@ -19,18 +23,54 @@ import {
   forwardContextMenuEvent,
   measureTokenScale,
 } from "./overlay.js";
-import { BINARY_EXTENSIONS, SUPPORTED_EXTENSIONS, VIEWER_ID } from "./constants.js";
+import { BINARY_EXTENSIONS, PLUGIN_NAME, SUPPORTED_EXTENSIONS, VIEWER_ID } from "./constants.js";
+import { resolveLanguageApiBase } from "../host/catalog.js";
+import { LanguageSettingsStore } from "./language-settings-store.js";
+import { LANGUAGE_UI_DICTIONARIES, LANGUAGE_UI_NAMESPACE } from "./language-ui-copy.js";
+import { LanguageSettingsPanel } from "./language-settings-ui.js";
 import { clampProgress, computeOcrSize, scaleBox, clipTokenVertical } from "./geometry.js";
 import { normalizeCopiedText, normalizeOcrLine, shouldInsertSpace } from "./copy.js";
 import { normalizeTesseractResult } from "./normalize-result.js";
 
-/** No optional DSH client services are required; stock renderer stays active. */
-export const inject = [];
+/** Supported DSH client services used for the plugin-owned settings section. */
+export const inject = ["slots", "locale"];
 
 export function apply(ctx) {
   installStyle();
-  const enhancer = createStockOcrEnhancer();
-  ctx.effect(() => enhancer.start(), "dsh-image-text-select: invisible OCR");
+  installManagementStyle();
+  const languageStore = new LanguageSettingsStore({
+    apiBase: resolveLanguageApiBase(globalThis.location, globalThis.document, globalThis),
+  });
+  const enhancer = createStockOcrEnhancer({ languageSettings: languageStore });
+  ctx.effect(
+    () => {
+      const disposeEnhancer = enhancer.start();
+      return () => {
+        if (typeof disposeEnhancer === "function") disposeEnhancer();
+        else enhancer.stop();
+        languageStore.dispose();
+      };
+    },
+    "dsh-image-text-select: invisible OCR + language activation",
+  );
+  ctx.effect(
+    () => ctx.locale.register(LANGUAGE_UI_NAMESPACE, LANGUAGE_UI_DICTIONARIES),
+    "dsh-image-text-select: language-pack settings copy",
+  );
+  ctx.slots.inject("settings.section", () =>
+    ctx.slots.register(
+      {
+        name: "settings.section",
+        id: "dsh-image-text-select",
+        module: PLUGIN_NAME,
+        order: 80,
+        label: () => ctx.locale.bind(LANGUAGE_UI_NAMESPACE)("nav"),
+        locale: LANGUAGE_UI_NAMESPACE,
+      },
+      function ImageTextSelectLanguageSettings(props) {
+        return React.createElement(LanguageSettingsPanel, { ...props, store: languageStore });
+      },
+    ));
   return enhancer;
 }
 
@@ -39,6 +79,7 @@ export {
   SUPPORTED_EXTENSIONS,
   BINARY_EXTENSIONS,
   STYLE_TAG_ID,
+  MANAGEMENT_STYLE_TAG_ID,
   STOCK_IMAGE_SELECTOR,
   createStockOcrEnhancer,
   createOverlayElement,

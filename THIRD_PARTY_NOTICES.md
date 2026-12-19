@@ -2,7 +2,7 @@
 
 `dsh-image-text-select` is a local, MIT-licensed plugin. It is not an official DeepSeek product. The package redistributes the following open-source components or adaptations; their licenses remain with their respective authors.
 
-Version `0.3.0` removes the forked image viewer entirely. The plugin now enhances DSH's stock viewer from outside and does not import, copy, or redistribute the reference plugin's viewer code. The bundled OCR component versions, files, and checksums below are unchanged from `0.1.0`/`0.2.0`.
+Version `0.4.0` keeps the v0.3.0 stock-first architecture and adds opt-in downloadable Tesseract language models. The plugin enhances DSH's stock viewer from outside and does not import, copy, or redistribute the reference plugin's viewer code. Bundled OCR runtime and `eng`/`chi_sim` model versions, files, and checksums below are unchanged from earlier releases.
 
 ## Historical reference (not bundled code)
 
@@ -21,6 +21,23 @@ Version `0.3.0` removes the forked image viewer entirely. The plugin now enhance
 | `@tesseract.js-data/chi_sim` | 1.0.0 | same as above | MIT as declared in the package's `package.json`; no separate license file in the npm tarball | `assets/lang/chi_sim.traineddata.gz` |
 
 The full Apache License 2.0 text supplied by `tesseract.js-core` is reproduced at [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). The `tesseract.js` distribution includes its own third-party modules (for example `idb-keyval`, `bmp-js`, `zlibjs`, `wasm-feature-detect`, and `regenerator-runtime`); its source package and license notices are identified by the version and integrity hash recorded in `package-lock.json` in the source project.
+
+## Downloadable language models (not bundled)
+
+The following models are **not redistributed in the plugin tarball**. They are optional, catalog-pinned data files downloaded by the local DSH host only after an explicit user click. Each source is the npm package `@tesseract.js-data/<code>@1.0.0`, flavor `4.0.0_best_int`, fetched from `https://cdn.jsdelivr.net/npm/@tesseract.js-data/<code>@1.0.0/4.0.0_best_int/<code>.traineddata.gz`. Package metadata declares MIT (author Balearica; repository metadata points to `naptha/tessdata`); the model packages carry no separate license file. The built-in catalog records each exact expected compressed byte count and SHA-256 and rejects any download that does not match.
+
+| Catalog code | Pinned package | Expected bytes | SHA-256 |
+|---|---|---:|---|
+| `deu` | `@tesseract.js-data/deu@1.0.0` | 1,333,102 | `306c4280d0cbed46fbff727486bd43b92730181bae80f56941a091f363bdf28b` |
+| `fra` | `@tesseract.js-data/fra@1.0.0` | 707,406 | `d611139672b3752c7097e671e4a1d9209dfd37f2aeb081ef6487fba3351e9255` |
+| `spa` | `@tesseract.js-data/spa@1.0.0` | 2,100,190 | `40be52f97b5d4eb7460073dc1f94cd546b27150333c0bf854ed7e7132db6bceb` |
+| `ita` | `@tesseract.js-data/ita@1.0.0` | 1,660,998 | `f702fcfad297ce028ede3626d1467b67939f23ff23595f9badd54681cf25a4d3` |
+| `por` | `@tesseract.js-data/por@1.0.0` | 1,392,239 | `dacebc1386ddaaf8389f81094236cca0d690897cde693d48cbdaa881c86e2b4c` |
+| `jpn` | `@tesseract.js-data/jpn@1.0.0` | 2,030,256 | `2b63ebfbf1484de4a08ce53b29ef98a1c17658a93cbd38acb665d7d316d0be88` |
+| `kor` | `@tesseract.js-data/kor@1.0.0` | 1,572,336 | `78c21276ab14c9bb734d83be1055d9fe5469a4e7e977c51ad385be5737e61126` |
+| `rus` | `@tesseract.js-data/rus@1.0.0` | 2,679,598 | `f51f5edc992249ff9b70a227b22f242dfa47b2b1bbc7ae0ea74908640c101f6a` |
+| `nld` | `@tesseract.js-data/nld@1.0.0` | 3,005,696 | `a2d904b6ddc4feb0d31ecfcd7361a554102e7aa2e278c54f4fc029e0d0815571` |
+| `vie` | `@tesseract.js-data/vie@1.0.0` | 1,423,003 | `2284f610f262a1b19ec8df9f196b9ff6ce38ddb4a66329e998941df4b8961c8d` |
 
 ## Baked asset checksums
 

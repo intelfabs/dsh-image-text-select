@@ -1,0 +1,4 @@
+Deutsch wird jetzt lokal erkannt.
+Sprachpakete werden nur bei Bedarf geladen.
+English text still works together with German.
+Bilder und Texte bleiben auf diesem Gerät.

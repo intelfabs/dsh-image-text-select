@@ -267,6 +267,17 @@ draw = ImageDraw.Draw(im)
 draw_lines(im, demo_mixed_lines, font(CJK, 40), xy=(52, 48), fill="#101a2c", gap=1.82)
 write_text("demo_mixed.png", im, demo_mixed_lines)
 
+# German + English fixture for the opt-in deu language-pack workflow.
+german_lines = [
+    "Deutsch wird jetzt lokal erkannt.",
+    "Sprachpakete werden nur bei Bedarf geladen.",
+    "English text still works together with German.",
+    "Bilder und Texte bleiben auf diesem Gerät.",
+]
+im = Image.new("RGB", (1080, 310), "#ffffff")
+draw_lines(im, german_lines, font(LATIN, 34), xy=(48, 42), fill="#111827", gap=1.6)
+write_text("german_paragraph.png", im, german_lines)
+
 # Ensure the generated manifest is stable and human-readable.
 MANIFEST.sort(key=lambda row: row["name"])
 (OUT / "manifest.json").write_text(json.dumps({

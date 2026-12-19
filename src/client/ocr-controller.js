@@ -5,6 +5,7 @@
  */
 import { createWorker, OEM } from "tesseract.js";
 import { OCR_LANGUAGES, timeoutForDevice } from "./constants.js";
+import { languageSetFromCodes } from "../host/catalog.js";
 
 export class OcrError extends Error {
   constructor(code, message, cause) {
@@ -41,7 +42,9 @@ export class OcrController {
       throw new TypeError("OcrController requires an assetBase URL.");
     }
     this.assetBase = options.assetBase.endsWith("/") ? options.assetBase : options.assetBase + "/";
-    this.languages = options.languages ?? OCR_LANGUAGES;
+    this.languageSet = options.languageSet ?? languageSetFromCodes(options.languages ?? OCR_LANGUAGES);
+    this.languages = this.languageSet.languageString;
+    this.modelBase = options.modelBase ?? new URL("../language-models/", this.assetBase).href;
     this.timeoutMs = options.timeoutMs ?? timeoutForDevice();
     this.createWorkerImpl = options.createWorkerImpl ?? createWorker;
     this.worker = null;
@@ -58,7 +61,10 @@ export class OcrController {
       // Directory path: Tesseract.js-core v7 selects relaxed-SIMD, SIMD, or
       // scalar LSTM itself. All three variants are bundled and allow-listed.
       corePath: new URL("runtime/", this.assetBase).href,
-      langPath: new URL("lang/", this.assetBase).href,
+      // Every model is fetched from the authenticated, catalog-validated
+      // route. Bundled eng/chi_sim are still served locally by that route;
+      // installed packs come from the persistent plugin cache.
+      langPath: this.modelBase,
     };
   }
 
@@ -93,6 +99,24 @@ export class OcrController {
     this.cancel();
   }
 
+  /**
+   * Change the active language/model set. A warm worker is discarded only when
+   * the language codes or their pinned model identities actually changed.
+   * The next recognize() lazily creates a worker for exactly these languages.
+   */
+  setLanguageSet(next) {
+    if (!next || typeof next.languageString !== "string" || typeof next.fingerprint !== "string") {
+      throw new TypeError("setLanguageSet requires a computed language set.");
+    }
+    if (next.fingerprint === this.languageSet.fingerprint && next.languageString === this.languageSet.languageString) {
+      return false;
+    }
+    this.languageSet = next;
+    this.languages = next.languageString;
+    this.cancel();
+    return true;
+  }
+
   getWorker(token) {
     if (this.worker) return Promise.resolve(this.worker);
     if (this.workerPromise) return this.workerPromise;
@@ -115,6 +139,7 @@ export class OcrController {
 
   async create(token) {
     const paths = this.paths();
+    const languages = this.languageSet.languageString;
     let rejectEarly;
     const earlyFailure = new Promise((_, reject) => {
       rejectEarly = reject;
@@ -146,7 +171,7 @@ export class OcrController {
     // Use the engine's default page segmentation for the first pass: it is
     // strongest on mixed paragraphs and even slightly tilted scans. If it
     // returns no text at all, recognize() retries with PSM 3 for tables/layout.
-    const created = this.createWorkerImpl(this.languages, OEM.LSTM_ONLY, options);
+    const created = this.createWorkerImpl(languages, OEM.LSTM_ONLY, options);
     // createWorker v7 intentionally swallows some internal promise rejections;
     // errorHandler turns those into a fast, actionable rejection for Retry.
     const worker = await Promise.race([created, earlyFailure]);

@@ -1,17 +1,36 @@
 /**
  * Host half of dsh-image-text-select.
  *
- * Serves only the plugin's own immutable OCR runtime files through the
- * authenticated DSH WebServer. Image pixels never pass through this route;
- * OCR runs entirely in the browser.
+ * Serves the plugin's immutable OCR runtime files, its authenticated
+ * language-pack management API, and catalog-validated OCR model bytes through
+ * the DSH WebServer. Image pixels never pass through these routes; OCR runs
+ * entirely in the browser.
  */
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { ASSET_ROUTE, ASSET_FILES } from "./asset-manifest.js";
+import {
+  LANGUAGE_API_ROUTE,
+  LANGUAGE_CATALOG,
+  LANGUAGE_MODEL_ROUTE,
+  validateLanguageCatalog,
+} from "./catalog.js";
+import { LanguagePackManager, resolveLanguageCacheDir } from "./language-pack-manager.js";
+import { createLanguageApiHandler, languageModelResponse } from "./language-routes.js";
 
 export const name = "dsh-image-text-select";
 export const inject = ["webServer"];
-export { ASSET_ROUTE };
+export {
+  ASSET_ROUTE,
+  LANGUAGE_API_ROUTE,
+  LANGUAGE_CATALOG,
+  LANGUAGE_MODEL_ROUTE,
+  LanguagePackManager,
+  createLanguageApiHandler,
+  languageModelResponse,
+  resolveLanguageCacheDir,
+  validateLanguageCatalog,
+};
 
 const DEFAULT_ASSET_ROOT = new URL("../assets/", import.meta.url);
 const CACHE_CONTROL = "public, max-age=0, must-revalidate";
@@ -105,8 +124,15 @@ export async function assetResponse(request, options = {}) {
   });
 }
 
-/** Register the read-only, authenticated, exact-allow-list asset route. */
-export function apply(ctx) {
+/**
+ * Register the immutable asset allow-list, the authenticated management API,
+ * and the authenticated catalog-validated model route.
+ */
+export function apply(ctx, config = {}) {
+  const cacheDir = config.cacheDir ?? resolveLanguageCacheDir();
+  const manager = new LanguagePackManager({ cacheDir });
+  const apiHandler = createLanguageApiHandler(manager);
+
   ctx.effect(
     () =>
       ctx.webServer.register({
@@ -119,4 +145,40 @@ export function apply(ctx) {
       }),
     "dsh-image-text-select: local OCR assets",
   );
+
+  ctx.effect(
+    () =>
+      ctx.webServer.register({
+        kind: "prefix",
+        path: LANGUAGE_API_ROUTE.slice(0, -1),
+        auth: "required",
+        handler: apiHandler,
+      }),
+    "dsh-image-text-select: language-pack management API",
+  );
+
+  ctx.effect(
+    () =>
+      ctx.webServer.register({
+        kind: "prefix",
+        path: LANGUAGE_MODEL_ROUTE.slice(0, -1),
+        auth: "required",
+        resource: (request) =>
+          languageModelResponse(request, {
+            manager,
+            catalog: LANGUAGE_CATALOG,
+            assetRoot: DEFAULT_ASSET_ROOT,
+          }),
+      }),
+    "dsh-image-text-select: catalog-validated OCR models",
+  );
+
+  ctx.effect(
+    () => () => {
+      void manager.dispose();
+    },
+    "dsh-image-text-select: release language downloads",
+  );
+
+  return { manager };
 }

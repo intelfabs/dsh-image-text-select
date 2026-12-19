@@ -13,6 +13,7 @@ import {
   OCR_SCHEMA_VERSION,
 } from "./constants.js";
 import { isValidNormalizedResult } from "./normalize-result.js";
+import { languageSetFromCodes, modelFingerprint } from "../host/catalog.js";
 
 export const CACHE_DB_NAME = "dsh-image-text-select";
 export const CACHE_STORE_NAME = "ocr-results";
@@ -24,13 +25,20 @@ const sharedMemory = new Map();
  * dimension, and OCR configuration.
  */
 export function buildCacheKey(parts = {}) {
-  const languageKey = Array.isArray(parts.languages)
-    ? parts.languages.join("+")
-    : (parts.languages ?? OCR_LANGUAGES);
+  const codes = Array.isArray(parts.languages)
+    ? parts.languages
+    : String(parts.languages ?? OCR_LANGUAGES).split("+").filter(Boolean);
+  const languageKey = codes.join("+");
+  const derived = languageSetFromCodes(codes);
+  const models = Array.isArray(parts.models) && parts.models.length > 0 ? parts.models : derived.models;
+  const modelKey = typeof parts.modelFingerprint === "string" && parts.modelFingerprint !== ""
+    ? parts.modelFingerprint
+    : modelFingerprint(models);
   return [
     `schema=${parts.schemaVersion ?? OCR_SCHEMA_VERSION}`,
     `engine=${parts.engine ?? OCR_ENGINE}@${parts.engineVersion ?? OCR_ENGINE_VERSION}`,
     `lang=${languageKey}`,
+    `models=${modelKey}`,
     `preprocess=${parts.preprocessVersion ?? OCR_PREPROCESS_VERSION}`,
     `maxDim=${parts.maxOcrDim ?? MAX_OCR_DIM}`,
     `config=${parts.configVersion ?? OCR_CONFIG_VERSION}`,

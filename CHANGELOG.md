@@ -2,6 +2,31 @@
 
 All notable changes to `dsh-image-text-select` are recorded here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-18
+
+### Added
+
+- **Opt-in downloadable OCR language packs** managed in a plugin-owned **Settings → OCR Languages** section registered through `settings.section`. The stock image viewer gains no download buttons, progress bars, OCR menus, or language controls.
+- Pinned built-in Tesseract language catalog: bundled offline `eng` + `chi_sim`; downloadable `deu`, `fra`, `spa`, `ita`, `por`, `jpn`, `kor`, `rus`, `nld`, and `vie`, each with model version/source package, expected bytes, SHA-256, and MIT license.
+- Language manager UI showing bundled/installed/not-installed state, expected size/model/source/license, Download, determinate progress, Cancel, Retry, Remove, and multi-select active languages (at least one must remain active). Copy is available in English and Simplified Chinese.
+- Host-side authenticated management API (`status`, `download`, `cancel`, `remove`, `active`) and a catalog-validated authenticated model route. Downloads are HTTPS-only from the pinned jsDelivr package path, body/JSON capped, exact-size checked, SHA-256 verified, written under `tmp/`, fsynced, and atomically renamed into a content-addressed cache path outside the plugin package, `node_modules`, and `app.asar`.
+- Durable host-persisted installed/active state under `$DSH_HOME/cache/dsh-image-text-select/language-packs`, with atomic state writes, restore-on-restart, cleanup of stale temporary files, corrupt-state quarantine, missing/corrupt file reconciliation, and safe fallback for removed or updated packs.
+- Dynamic `OcrController` language-set transitions: reuse the warm worker for an identical language/model fingerprint; discard and lazily recreate it only when active languages or pinned model identities change; cancel stale worker creation/recognition; rerun OCR once for a visible displayed image under the new set.
+- Normalized-result cache keys now include all active language codes plus model version and SHA-256 identity, keeping the same image isolated across `eng`, `eng+deu`, `deu`, and other sets.
+- German OCR fixture plus test-only pinned `deu` model bytes for real-Tesseract browser E2E. New unit tests cover catalog validation, safe paths, download success/failure/cancel/checksum/size/network cases, persistence, updates, removal, route traversal, cache-key isolation, worker transitions, and settings-store normalization.
+- New browser E2E covers real download button/progress/cancel/network failure/checksum failure/retry, offline German recognition, combined English+German, native German Ctrl+C, cache isolation and revisit hits, fresh-context offline persistence with empty IndexedDB, and removal with bundled fallback.
+
+### Changed
+
+- Client bundle now uses host-provided React only for the settings section, injects `slots`/`locale`, and registers exactly one `settings.section` in addition to the invisible stock enhancer.
+- OCR worker model downloads now use `/_dsh-image-text-select/language-models/` for both bundled and installed catalog models; the original `/_dsh-image-text-select/assets/` route and its exact six-file allow-list remain unchanged.
+- v0.4.0 normalized-result cache entries use a new model-aware key. Existing v0.3.0 entries are ignored and naturally age out under the 64-entry limit.
+- Documentation, third-party notices, and package contents updated for v0.4.0; `CHANGELOG.md` remains included in the npm package.
+
+### Preserved
+
+- Stock viewer appearance, geometry, gestures, right-click menu, Copy image pixels, byte-identical Download, invisible silent OCR, overlay alignment, native English/Chinese selection, worker reuse, and existing 21 browser checks.
+
 ## [0.3.0] - 2026-12-18
 
 ### Changed

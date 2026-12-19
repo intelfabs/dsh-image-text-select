@@ -15,10 +15,14 @@ import {
   DIAGNOSTICS_GLOBAL,
   MAX_OCR_DIM,
   OCR_ENGINE_VERSION,
-  OCR_LANGUAGE_LIST,
   resolveAssetBase,
   timeoutForDevice,
 } from "./constants.js";
+import {
+  DEFAULT_ACTIVE_LANGUAGES,
+  LANGUAGE_CATALOG,
+  computeLanguageSet,
+} from "../host/catalog.js";
 import { clampProgress } from "./geometry.js";
 import { hashBytes } from "./hash.js";
 import { prepareOcrInput, PreparationError } from "./image-preprocess.js";
@@ -107,6 +111,16 @@ export function createStockOcrEnhancer(options = {}) {
   const clearTimer = options.clearTimeout ?? win?.clearTimeout?.bind(win) ?? globalThis.clearTimeout.bind(globalThis);
   const cache = options.cache ?? resultCache;
   const debug = options.debug ?? readDebugFlag(win);
+  const languageSettings = options.languageSettings ?? null;
+  const languageSetFromSnapshot = (snapshot) =>
+    computeLanguageSet(
+      LANGUAGE_CATALOG,
+      Array.isArray(snapshot?.active) ? snapshot.active : DEFAULT_ACTIVE_LANGUAGES,
+    );
+  let languageSet = options.languageSet ?? languageSetFromSnapshot(languageSettings?.getSnapshot?.());
+  let languageReady = !languageSettings || Boolean(languageSettings.getSnapshot?.().loaded);
+  let languageEpoch = 0;
+  let unsubscribeLanguage = null;
 
   const diagnostics = {
     imagesSeen: 0,
@@ -119,6 +133,9 @@ export function createStockOcrEnhancer(options = {}) {
     recognitionsSucceeded: 0,
     overlaysMounted: 0,
     errors: 0,
+    languageChanges: 0,
+    activeLanguages: [...languageSet.codes],
+    activeLanguageFingerprint: languageSet.fingerprint,
   };
 
   const sessions = new Set();
@@ -630,6 +647,7 @@ export function createStockOcrEnhancer(options = {}) {
     } else {
       controller = new OcrController({
         assetBase: resolveAssetBase(win?.location, doc, win),
+        languageSet,
         timeoutMs: timeoutForDevice(win?.navigator),
       });
     }
@@ -664,6 +682,129 @@ export function createStockOcrEnhancer(options = {}) {
     }
   }
 
+  /**
+   * Switch the OCR language/model set. The warm worker is reconfigured only
+   * on a real fingerprint change; in-flight work becomes stale, old-language
+   * overlays are removed, and visible images are scheduled once under the new
+   * set. Cached results for the old set remain isolated under their old keys.
+   */
+  function applyLanguageSet(next) {
+    if (
+      !next ||
+      (next.fingerprint === languageSet.fingerprint && next.languageString === languageSet.languageString)
+    ) {
+      return false;
+    }
+    languageSet = next;
+    languageEpoch += 1;
+    diagnostics.languageChanges += 1;
+    diagnostics.activeLanguages = [...next.codes];
+    diagnostics.activeLanguageFingerprint = next.fingerprint;
+
+    let controllerHandled = false;
+    if (controller && typeof controller.setLanguageSet === "function") {
+      try {
+        controllerHandled = controller.setLanguageSet(next) === true;
+      } catch {
+        controllerHandled = false;
+      }
+    }
+    if (!controllerHandled && controller && typeof controller.cancel === "function") {
+      try {
+        controller.cancel();
+      } catch {
+        // The stale-job epoch below still invalidates the in-flight result.
+      }
+    }
+    if (activeJob) {
+      activeJob.cancelled = true;
+      activeJob = null;
+    }
+    pending.clear();
+    for (const session of [...sessions]) {
+      if (session.disposed) continue;
+      cancelScheduled(session);
+      if (session.retryTimer) {
+        clearTimer(session.retryTimer);
+        session.retryTimer = 0;
+      }
+      session.jobSeq += 1;
+      removeOverlay(session);
+      session.result = null;
+      session.status = "idle";
+      session.progress = 0;
+      session.autoRetries = 0;
+      publish(session);
+    }
+    if (!stopped && languageReady) {
+      for (const session of [...sessions]) {
+        if (
+          !session.disposed &&
+          isImageReady(session.img) &&
+          isVisibleImage(session.img, getStyle)
+        ) {
+          scheduleOcr(session);
+        }
+      }
+    }
+    return true;
+  }
+
+  function handleLanguageSnapshot(snapshot) {
+    if (stopped) return;
+    const next = languageSetFromSnapshot(snapshot);
+    const wasReady = languageReady;
+    languageReady = Boolean(snapshot?.loaded);
+    if (
+      next.fingerprint !== languageSet.fingerprint ||
+      next.languageString !== languageSet.languageString
+    ) {
+      if (!wasReady) {
+        // The first host status supplies the persisted language set before
+        // automatic OCR has started. Adopt it as the initial configuration;
+        // this is not a runtime language change and must not recreate a worker.
+        languageSet = next;
+        languageEpoch += 1;
+        diagnostics.activeLanguages = [...next.codes];
+        diagnostics.activeLanguageFingerprint = next.fingerprint;
+        if (controller && typeof controller.setLanguageSet === "function") {
+          try {
+            controller.setLanguageSet(next);
+          } catch {
+            // No worker exists before readiness in normal startup.
+          }
+        }
+        if (languageReady && !stopped) {
+          for (const session of [...sessions]) {
+            if (
+              !session.disposed &&
+              session.status === "idle" &&
+              isImageReady(session.img) &&
+              isVisibleImage(session.img, getStyle)
+            ) {
+              scheduleOcr(session);
+            }
+          }
+        }
+        return;
+      }
+      applyLanguageSet(next);
+      return;
+    }
+    if (!wasReady && languageReady && !stopped) {
+      for (const session of [...sessions]) {
+        if (
+          !session.disposed &&
+          session.status === "idle" &&
+          isImageReady(session.img) &&
+          isVisibleImage(session.img, getStyle)
+        ) {
+          scheduleOcr(session);
+        }
+      }
+    }
+  }
+
   function pumpPending() {
     if (stopped || activeJob) return;
     for (const [session, force] of [...pending]) {
@@ -678,6 +819,12 @@ export function createStockOcrEnhancer(options = {}) {
     const force = request.force === true;
     if (stopped || session.disposed || !isImageReady(session.img)) return;
     if (!isVisibleImage(session.img, getStyle)) return;
+    if (languageSettings && !languageReady) {
+      // Startup OCR waits for the first local status read so a persisted
+      // non-default language set is not misread as English+Chinese first.
+      void Promise.resolve(languageSettings.ensureLoaded?.()).catch(() => {});
+      return;
+    }
     if (session.status === "preparing" || session.status === "recognizing") return;
     if (force && session.status !== "idle") {
       session.status = "idle";
@@ -721,18 +868,33 @@ export function createStockOcrEnhancer(options = {}) {
 
   async function startOcr(session, { force = false } = {}) {
     if (stopped || session.disposed || activeJob) return;
+    if (languageSettings && !languageReady) return;
     const img = session.img;
     if (!isImageReady(img) || !isVisibleImage(img, getStyle)) return;
     if (!force && session.status !== "idle") return;
     const id = ++session.jobSeq;
-    const job = { session, id, cancelled: false };
+    const jobLanguage = languageSet;
+    const jobEpoch = languageEpoch;
+    const job = {
+      session,
+      id,
+      cancelled: false,
+      languageFingerprint: jobLanguage.fingerprint,
+      languageEpoch: jobEpoch,
+    };
     activeJob = job;
     diagnostics.jobsStarted += 1;
     session.status = "preparing";
     session.progress = 0;
     publish(session);
     const stale = () =>
-      job.cancelled || stopped || session.disposed || activeJob !== job || session.jobSeq !== id;
+      job.cancelled ||
+      stopped ||
+      session.disposed ||
+      activeJob !== job ||
+      session.jobSeq !== id ||
+      job.languageEpoch !== languageEpoch ||
+      job.languageFingerprint !== languageSet.fingerprint;
 
     try {
       const src = img.currentSrc || img.src;
@@ -752,7 +914,12 @@ export function createStockOcrEnhancer(options = {}) {
       const bytes = new Uint8Array(buffer);
       const hash = await hashBytes(bytes);
       if (stale()) return;
-      const key = buildCacheKey({ hash });
+      const key = buildCacheKey({
+        hash,
+        languages: jobLanguage.codes,
+        models: jobLanguage.models,
+        modelFingerprint: jobLanguage.fingerprint,
+      });
       const cached = force ? null : await cache.get(key, hash);
       if (stale()) return;
       if (cached) {
@@ -786,7 +953,8 @@ export function createStockOcrEnhancer(options = {}) {
         height: prepared.originalHeight,
         ocrWidth: prepared.ocrWidth,
         ocrHeight: prepared.ocrHeight,
-        languages: OCR_LANGUAGE_LIST,
+        languages: jobLanguage.codes,
+        modelFingerprint: jobLanguage.fingerprint,
         engineVersion: OCR_ENGINE_VERSION,
       });
       diagnostics.recognitionsSucceeded += 1;
@@ -1027,6 +1195,16 @@ export function createStockOcrEnhancer(options = {}) {
     if (!root) return () => {};
     started = true;
     stopped = false;
+    if (languageSettings) {
+      const initialSnapshot = languageSettings.getSnapshot?.();
+      languageSet = languageSetFromSnapshot(initialSnapshot);
+      diagnostics.activeLanguages = [...languageSet.codes];
+      diagnostics.activeLanguageFingerprint = languageSet.fingerprint;
+      languageReady = Boolean(initialSnapshot?.loaded);
+      unsubscribeLanguage = languageSettings.subscribe(handleLanguageSnapshot);
+      const load = languageSettings.ensureLoaded?.();
+      if (load && typeof load.catch === "function") load.catch(() => {});
+    }
     try {
       if (win) win[DIAGNOSTICS_GLOBAL] = diagnostics;
     } catch {
@@ -1058,6 +1236,8 @@ export function createStockOcrEnhancer(options = {}) {
     for (const session of [...sessions]) disposeSession(session);
     pending.clear();
     if (activeJob) cancelActiveJob(activeJob);
+    unsubscribeLanguage?.();
+    unsubscribeLanguage = null;
     if (controller && typeof controller.dispose === "function") {
       try {
         controller.dispose();

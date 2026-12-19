@@ -1,13 +1,26 @@
 #!/usr/bin/env node
-/** Local HTTP harness for browser E2E; uses the real host asset responder. */
+/** Local HTTP harness for browser E2E; uses the real host responders. */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assetResponse, ASSET_ROUTE } from "../../lib/index.js";
+import {
+  ASSET_ROUTE,
+  LANGUAGE_API_ROUTE,
+  LANGUAGE_CATALOG,
+  LANGUAGE_MODEL_ROUTE,
+  LanguagePackManager,
+  assetResponse,
+  createLanguageApiHandler,
+  languageModelResponse,
+} from "../../lib/index.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = path.join(ROOT, "test", "fixtures");
+const DEU_FIXTURE = path.join(FIXTURES, "models", "deu.traineddata.gz");
+const ASSET_ROOT = new URL("../../assets/", import.meta.url);
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -38,9 +51,106 @@ function staticFile(res, filePath, status = 200) {
   });
 }
 
+function abortError(signal) {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const error = new Error("The simulated upstream download was aborted.");
+  error.name = "AbortError";
+  return error;
+}
+
+function delayedModelStream(bytes, signal, delayMs, chunkSize) {
+  let offset = 0;
+  let aborted = false;
+  return new ReadableStream({
+    start(controller) {
+      if (!signal) return;
+      const abort = () => {
+        if (aborted) return;
+        aborted = true;
+        try {
+          controller.error(abortError(signal));
+        } catch {
+          // The stream was already closed.
+        }
+      };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    },
+    async pull(controller) {
+      if (aborted || signal?.aborted) return;
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (aborted || signal?.aborted) return;
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(bytes.length, offset + chunkSize);
+      controller.enqueue(new Uint8Array(bytes.subarray(offset, end)));
+      offset = end;
+    },
+    cancel() {
+      aborted = true;
+    },
+  });
+}
+
+/**
+ * Test-only upstream transport. It emulates the pinned CDN with the exact
+ * German model bytes and supports deterministic failure/offline/cancel cases.
+ * Production uses Node's HTTPS fetch directly; no test hook is packaged.
+ */
+function createTestModelFetch(control) {
+  return async (url, init = {}) => {
+    control.upstreamRequests += 1;
+    control.upstreamUrls.push(String(url));
+    const mode = control.mode;
+    if (mode === "offline") throw new TypeError("Simulated offline network");
+    if (mode === "fail") {
+      return new Response("Simulated model server outage", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+    if (!String(url).includes("@tesseract.js-data/deu@1.0.0/4.0.0_best_int/deu.traineddata.gz")) {
+      return new Response(null, { status: 404 });
+    }
+    let bytes = readFileSync(DEU_FIXTURE);
+    if (mode === "corrupt") {
+      bytes = Buffer.from(bytes);
+      bytes[Math.floor(bytes.length / 2)] ^= 0x01;
+    }
+    const chunkSize = control.chunkSize;
+    const delayMs = mode === "slow" ? Math.max(control.chunkDelayMs, 160) : control.chunkDelayMs;
+    return new Response(delayedModelStream(bytes, init.signal, delayMs, chunkSize), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/gzip",
+        "Content-Length": String(bytes.length),
+      },
+    });
+  };
+}
+
 export async function startHarnessServer(options = {}) {
   const requests = [];
   let flakyFailures = options.flakyFailures ?? 0;
+  const ownLanguageCache = !options.languageCacheDir;
+  const languageCacheDir = options.languageCacheDir
+    ?? mkdtempSync(path.join(os.tmpdir(), "dsh-its-lang-"));
+  if (options.languageCacheDir) mkdirSync(languageCacheDir, { recursive: true });
+  const languageControl = {
+    mode: options.languageMode ?? "normal",
+    upstreamRequests: 0,
+    upstreamUrls: [],
+    chunkDelayMs: options.languageChunkDelayMs ?? 55,
+    chunkSize: 64 * 1024,
+  };
+  const languageManager = new LanguagePackManager({
+    cacheDir: languageCacheDir,
+    fetchImpl: createTestModelFetch(languageControl),
+    downloadTimeoutMs: 30_000,
+  });
+  const languageApiHandler = createLanguageApiHandler(languageManager);
   const server = http.createServer(async (req, res) => {
     const method = req.method ?? "GET";
     const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -57,12 +167,67 @@ export async function startHarnessServer(options = {}) {
       res.end();
       return;
     }
+    if (pathname === "/__lang-info") {
+      const body = Buffer.from(JSON.stringify({
+        mode: languageControl.mode,
+        upstreamRequests: languageControl.upstreamRequests,
+        upstreamUrls: languageControl.upstreamUrls,
+      }));
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Length": String(body.length), "Cache-Control": "no-store" });
+      res.end(body);
+      return;
+    }
+    if (pathname === "/__lang-mode" || pathname === "/__lang-reset-upstream") {
+      if (method !== "POST") {
+        res.writeHead(405, { Allow: "POST", "Cache-Control": "no-store" });
+        res.end();
+        return;
+      }
+      if (pathname === "/__lang-mode") {
+        const mode = requestUrl.searchParams.get("mode");
+        if (!["normal", "slow", "fail", "offline", "corrupt"].includes(mode)) {
+          res.writeHead(400, { "Cache-Control": "no-store" });
+          res.end("unknown language download mode");
+          return;
+        }
+        languageControl.mode = mode;
+      } else {
+        languageControl.upstreamRequests = 0;
+        languageControl.upstreamUrls.length = 0;
+      }
+      const body = Buffer.from(JSON.stringify({ mode: languageControl.mode }));
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Length": String(body.length), "Cache-Control": "no-store" });
+      res.end(body);
+      return;
+    }
     if (pathname === "/favicon.ico") {
       res.writeHead(204, { "Cache-Control": "no-store" });
       res.end();
       return;
     }
     try {
+      if (pathname.startsWith(LANGUAGE_API_ROUTE)) {
+        await languageApiHandler(req, res);
+        requests.push({ method, url: req.url, status: res.statusCode });
+        return;
+      }
+      if (pathname.startsWith(LANGUAGE_MODEL_ROUTE)) {
+        const headers = {};
+        for (const [key, value] of Object.entries(req.headers)) {
+          if (typeof value === "string") headers[key] = value;
+        }
+        const response = await languageModelResponse(
+          new Request(`http://127.0.0.1:${server.address().port}${req.url ?? "/"}`, { method, headers }),
+          { manager: languageManager, catalog: LANGUAGE_CATALOG, assetRoot: ASSET_ROOT },
+        );
+        const outHeaders = {};
+        response.headers.forEach((value, key) => { outHeaders[key] = value; });
+        res.writeHead(response.status, outHeaders);
+        if (response.body) res.end(Buffer.from(await response.arrayBuffer()));
+        else res.end();
+        requests.push({ method, url: req.url, status: response.status });
+        return;
+      }
       if (pathname.startsWith(ASSET_ROUTE) || pathname.startsWith("/flaky-assets/")) {
         if (pathname.startsWith("/flaky-assets/") && flakyFailures > 0) {
           flakyFailures -= 1;
@@ -138,8 +303,14 @@ export async function startHarnessServer(options = {}) {
     port: address.port,
     origin: `http://127.0.0.1:${address.port}`,
     requests,
+    languageManager,
+    languageControl,
     resetRequests: () => { requests.length = 0; },
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: async () => {
+      await new Promise((resolve) => server.close(() => resolve()));
+      await languageManager.dispose().catch(() => {});
+      if (ownLanguageCache) rmSync(languageCacheDir, { recursive: true, force: true });
+    },
   };
 }
 

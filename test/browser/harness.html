@@ -53,6 +53,8 @@
   <script>
     window.__ModuleLoader__ = { load(registration) { window.__itsRegistration = registration; } };
   </script>
+  <script src="/react.development.js"></script>
+  <script src="/react-dom.development.js"></script>
   <script src="/plugins/dsh-image-text-select/client.js"></script>
   <script>
     (function () {
@@ -70,6 +72,20 @@
       let menuPoint = { x: 0, y: 0 };
       harness.stockCopyLog = [];
       harness.stockSaveLog = [];
+      harness.sectionRegistration = null;
+      harness.localeDictionaries = {};
+      harness.disposers = [];
+      harness.managementRoot = null;
+
+      function translate(namespace, key, params) {
+        const dictionaries = harness.localeDictionaries[namespace] || {};
+        const dictionary = dictionaries.en || {};
+        let text = dictionary[key] ?? key;
+        if (params) {
+          for (const [name, value] of Object.entries(params)) text = text.replaceAll("{" + name + "}", String(value));
+        }
+        return text;
+      }
 
       function closeZoomMenu() {
         zoomMenu?.remove();
@@ -468,18 +484,93 @@
         if (harness.enhancer) return harness.enhancer;
         const registration = window.__itsRegistration;
         if (!registration || registration.id !== "dsh-image-text-select") throw new Error("Plugin registration missing");
-        const plugin = registration.factory((name) => { throw new Error("Unexpected platform module: " + name); });
-        let dispose = null;
+        const plugin = registration.factory((name) => {
+          if (name === "react") return window.React;
+          throw new Error("Unexpected platform module: " + name);
+        });
+        harness.sectionRegistration = null;
+        harness.localeDictionaries = {};
+        harness.disposers = [];
+        let enhancer = null;
+        const locale = {
+          register(namespace, dictionaries) {
+            harness.localeDictionaries[namespace] = dictionaries;
+            return () => { delete harness.localeDictionaries[namespace]; };
+          },
+          bind(namespace) {
+            return (key, params) => translate(namespace, key, params);
+          },
+        };
+        const slots = {
+          inject(name, factory) {
+            if (name === "settings.section") {
+              const dispose = factory();
+              return typeof dispose === "function" ? dispose : () => {};
+            }
+            return () => {};
+          },
+          register(options, component) {
+            if (options?.name !== "settings.section") throw new Error("Unexpected slot registration: " + options?.name);
+            harness.sectionRegistration = { options, component };
+            return () => {
+              if (harness.sectionRegistration?.component === component) harness.sectionRegistration = null;
+            };
+          },
+        };
         plugin.apply({
-          effect(factory) { dispose = factory(); return dispose; },
+          effect(factory) {
+            const dispose = factory();
+            if (typeof dispose === "function") harness.disposers.push(dispose);
+            return dispose;
+          },
+          slots,
+          locale,
         });
         harness.plugin = plugin;
-        harness.enhancer = { dispose: () => { if (typeof dispose === "function") dispose(); dispose = null; harness.enhancer = null; } };
+        enhancer = {
+          dispose: () => {
+            for (const dispose of harness.disposers.reverse()) {
+              try { dispose(); } catch {}
+            }
+            harness.disposers = [];
+            harness.closeManagement();
+            harness.enhancer = null;
+          },
+        };
+        harness.enhancer = enhancer;
         return harness.enhancer;
       };
       harness.disablePlugin = function () {
         harness.enhancer?.dispose();
         harness.enhancer = null;
+      };
+      harness.openManagement = function () {
+        if (harness.managementRoot) return true;
+        const section = harness.sectionRegistration;
+        if (!section) throw new Error("Language settings section was not registered");
+        const chat = document.getElementById("chat");
+        chat.style.display = "block";
+        chat.style.padding = "28px";
+        chat.style.overflow = "auto";
+        chat.style.background = "var(--dsw-alias-bg-module-platform, #ffffff)";
+        const host = document.createElement("div");
+        host.id = "managementHost";
+        chat.replaceChildren(host);
+        const namespace = section.options.locale;
+        const t = (key, params) => translate(namespace, key, params);
+        const injected = typeof section.options.inject === "function" ? section.options.inject() : {};
+        const root = ReactDOM.createRoot(host);
+        root.render(React.createElement(section.component, { ...injected, t }));
+        harness.managementRoot = root;
+        harness.managementHost = host;
+        harness.managementNamespace = namespace;
+        return true;
+      };
+      harness.closeManagement = function () {
+        try { harness.managementRoot?.unmount(); } catch {}
+        harness.managementRoot = null;
+        harness.managementHost?.remove();
+        harness.managementHost = null;
       };
       harness.snapshot = function () {
         const viewer = current;
