@@ -153,6 +153,50 @@ export function LanguageSettingsPanel({ store, t: suppliedT }) {
       </div>
 
       <div className="dsh-its-lang-section">
+        <h3 className="dsh-its-lang-section-title">{t("offerBehaviorTitle")}</h3>
+        <label className="dsh-its-lang-toggle" htmlFor="dsh-its-offer-missing-packs">
+          <input
+            id="dsh-its-offer-missing-packs"
+            className="dsh-its-lang-check"
+            type="checkbox"
+            checked={snapshot.offerMissingLanguagePacks}
+            disabled={pending.has("preference:offerMissingLanguagePacks")}
+            aria-describedby="dsh-its-offer-missing-packs-hint"
+            data-its-offer-missing-packs="true"
+            onChange={(event) =>
+              void runAction("preference:offerMissingLanguagePacks", () =>
+                store.setOfferMissingLanguagePacks(event.target.checked),
+              )
+            }
+          />
+          <span>{t("offerMissingLanguagePacks")}</span>
+        </label>
+        <p className="dsh-its-lang-hint dsh-its-lang-toggle-hint" id="dsh-its-offer-missing-packs-hint">
+          {t("offerMissingLanguagePacksHint")}
+        </p>
+        <label className="dsh-its-lang-toggle" htmlFor="dsh-its-auto-download-detected">
+          <input
+            id="dsh-its-auto-download-detected"
+            className="dsh-its-lang-check"
+            type="checkbox"
+            checked={snapshot.autoDownloadDetected}
+            disabled={!snapshot.offerMissingLanguagePacks || pending.has("preference:autoDownloadDetected")}
+            aria-describedby="dsh-its-auto-download-detected-hint"
+            data-its-auto-download-detected="true"
+            onChange={(event) =>
+              void runAction("preference:autoDownloadDetected", () =>
+                store.setAutoDownloadDetected(event.target.checked),
+              )
+            }
+          />
+          <span>{t("autoDownloadDetected")}</span>
+        </label>
+        <p className="dsh-its-lang-hint dsh-its-lang-toggle-hint" id="dsh-its-auto-download-detected-hint">
+          {t("autoDownloadDetectedHint")}
+        </p>
+      </div>
+
+      <div className="dsh-its-lang-section">
         <h3 className="dsh-its-lang-section-title">{t("downloadBehaviorTitle")}</h3>
         <label className="dsh-its-lang-toggle" htmlFor="dsh-its-activate-after-download">
           <input

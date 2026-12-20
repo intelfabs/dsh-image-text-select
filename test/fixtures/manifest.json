@@ -70,6 +70,20 @@
       "expected": "Deutsch wird jetzt lokal erkannt.\nSprachpakete werden nur bei Bedarf geladen.\nEnglish text still works together with German.\nBilder und Texte bleiben auf diesem Gerät."
     },
     {
+      "name": "japanese_paragraph.png",
+      "kind": "text",
+      "width": 1240,
+      "height": 380,
+      "expected": "日本語のテキストをローカルで認識します。\n必要な言語パックだけをダウンロードできます。\n画像と認識結果はこの端末から出ません。\n英語と中国語のテキストも同時に使えます。\n設定画面からいつでも言語を追加できます。"
+    },
+    {
+      "name": "korean_paragraph.png",
+      "kind": "text",
+      "width": 1240,
+      "height": 380,
+      "expected": "한국어 텍스트를 로컬에서 인식합니다.\n필요한 언어 팩만 다운로드할 수 있습니다.\n이미지와 인식 결과는 이 기기에 남습니다.\n영어와 중국어 텍스트도 함께 사용할 수 있습니다.\n설정 화면에서 언제든지 언어를 추가할 수 있습니다."
+    },
+    {
       "name": "mixed_zh_en.png",
       "kind": "text",
       "width": 1160,
@@ -97,6 +111,13 @@
       "height": 324,
       "expected": "Slight rotation is best effort.\nClear upright text is the primary target.",
       "best_effort": true
+    },
+    {
+      "name": "russian_paragraph.png",
+      "kind": "text",
+      "width": 1240,
+      "height": 380,
+      "expected": "Русский текст распознаётся локально.\nЯзыковые пакеты загружаются только по запросу.\nИзображения и текст остаются на этом устройстве.\nАнглийский и китайский работают вместе с русским.\nЯзык можно добавить в настройках в любой момент."
     },
     {
       "name": "simple_table.png",

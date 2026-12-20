@@ -17,6 +17,8 @@ LATIN = FONT_DIR / "segoeui.ttf"
 LATIN_BOLD = FONT_DIR / "segoeuib.ttf"
 CJK = FONT_DIR / "msyh.ttc"
 MONO = FONT_DIR / "consola.ttf"
+JAPANESE = FONT_DIR / "YuGothM.ttc"
+KOREAN = FONT_DIR / "malgun.ttf"
 
 MANIFEST: list[dict] = []
 
@@ -277,6 +279,41 @@ german_lines = [
 im = Image.new("RGB", (1080, 310), "#ffffff")
 draw_lines(im, german_lines, font(LATIN, 34), xy=(48, 42), fill="#111827", gap=1.6)
 write_text("german_paragraph.png", im, german_lines)
+
+# Japanese, Korean, and Russian fixtures for local script detection and
+# missing-language offer/download/activate flows.
+japanese_lines = [
+    "日本語のテキストをローカルで認識します。",
+    "必要な言語パックだけをダウンロードできます。",
+    "画像と認識結果はこの端末から出ません。",
+    "英語と中国語のテキストも同時に使えます。",
+    "設定画面からいつでも言語を追加できます。",
+]
+im = Image.new("RGB", (1240, 380), "#ffffff")
+draw_lines(im, japanese_lines, font(JAPANESE, 38), xy=(48, 38), fill="#111827", gap=1.55)
+write_text("japanese_paragraph.png", im, japanese_lines)
+
+korean_lines = [
+    "한국어 텍스트를 로컬에서 인식합니다.",
+    "필요한 언어 팩만 다운로드할 수 있습니다.",
+    "이미지와 인식 결과는 이 기기에 남습니다.",
+    "영어와 중국어 텍스트도 함께 사용할 수 있습니다.",
+    "설정 화면에서 언제든지 언어를 추가할 수 있습니다.",
+]
+im = Image.new("RGB", (1240, 380), "#ffffff")
+draw_lines(im, korean_lines, font(KOREAN, 38), xy=(48, 38), fill="#111827", gap=1.55)
+write_text("korean_paragraph.png", im, korean_lines)
+
+russian_lines = [
+    "Русский текст распознаётся локально.",
+    "Языковые пакеты загружаются только по запросу.",
+    "Изображения и текст остаются на этом устройстве.",
+    "Английский и китайский работают вместе с русским.",
+    "Язык можно добавить в настройках в любой момент.",
+]
+im = Image.new("RGB", (1240, 380), "#ffffff")
+draw_lines(im, russian_lines, font(LATIN, 38), xy=(48, 38), fill="#111827", gap=1.55)
+write_text("russian_paragraph.png", im, russian_lines)
 
 # Ensure the generated manifest is stable and human-readable.
 MANIFEST.sort(key=lambda row: row["name"])

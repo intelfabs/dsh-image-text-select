@@ -19,7 +19,12 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = path.join(ROOT, "test", "fixtures");
-const DEU_FIXTURE = path.join(FIXTURES, "models", "deu.traineddata.gz");
+const MODEL_FIXTURES = {
+  deu: path.join(FIXTURES, "models", "deu.traineddata.gz"),
+  jpn: path.join(FIXTURES, "models", "jpn.traineddata.gz"),
+  kor: path.join(FIXTURES, "models", "kor.traineddata.gz"),
+  rus: path.join(FIXTURES, "models", "rus.traineddata.gz"),
+};
 const ASSET_ROOT = new URL("../../assets/", import.meta.url);
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -111,10 +116,11 @@ function createTestModelFetch(control) {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     }
-    if (!String(url).includes("@tesseract.js-data/deu@1.0.0/4.0.0_best_int/deu.traineddata.gz")) {
+    const modelMatch = /@tesseract\.js-data\/(deu|jpn|kor|rus)@1\.0\.0\/4\.0\.0_best_int\/\1\.traineddata\.gz$/.exec(String(url));
+    if (!modelMatch) {
       return new Response(null, { status: 404 });
     }
-    let bytes = readFileSync(DEU_FIXTURE);
+    let bytes = readFileSync(MODEL_FIXTURES[modelMatch[1]]);
     if (mode === "corrupt") {
       bytes = Buffer.from(bytes);
       bytes[Math.floor(bytes.length / 2)] ^= 0x01;

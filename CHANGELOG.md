@@ -2,6 +2,34 @@
 
 All notable changes to `dsh-image-text-select` are recorded here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- **Opt-out missing-language offers (Ask by default).** After a first automatic OCR pass produces low-confidence tokens (mean token confidence below 70, at least one token), a short-lived dedicated local Tesseract.js OSD worker runs off the warm OCR path. Only high-confidence `Korean`/Hangul, `Cyrillic`, and `Japanese`/kana script results (OSD score `>= 0.5`) map to `kor`, `rus`, or `jpn`; Han-only and Latin-script results never offer. Clean `eng`/`chi_sim` and no-text images do not pay for detection.
+- **Shared DSH Toast pop-out.** The plugin registers a `shell.overlay` list entry and renders DSH's shared `@deepseek-ai/dsh-client-ui-primitives/client` `Toast` in a body portal (top-center, theme-aware, hold 13 s plus fade). `@deepseek-ai/dsh-client-ui-primitives` is added to `dsh.client.inject`, the build externalizes the Toast module, and nothing is added to the stock viewer DOM. No OS notification or separate window is used.
+- **English and Simplified Chinese offer copy/actions.** Copy says local detection is a guess and activation adds the language to OCR; inline actions are **Download & activate**, **Not now**, and **Don't ask again for <language>**.
+- **Host-persisted offer preferences and per-language suppression.** New state fields `offerMissingLanguagePacks` (default `true` for fresh and legacy-missing state), `autoDownloadDetected` (default `false`), and `declinedLanguageOffers` (default `[]`). Settings → OCR Languages adds **Offer to download missing OCR language packs when detected** (checked by default) and **Download and activate automatically without asking** (unchecked by default, disabled while offers are off). `POST preferences` now accepts any non-empty subset of the three boolean preferences; a new `POST decline {code}` action permanently suppresses offers for that downloadable code. All new fields have typed validation, corrupt-state safe defaults, and atomic persistence.
+- **One-shot offer activation and silent auto intent.** `POST download {code, intent}` accepts `manual` (default), `offer`, or `auto`. Offer acceptance always installs + activates atomically on success even when `activateAfterDownload` is off. Auto mode is host-gated by both opt-ins and decline state; unchecking offers or the auto tick cancels in-flight `auto` jobs and prevents auto-activation, while manual jobs are unaffected. Failure/cancellation never activates anything and never loops offers.
+- **Pinned local OSD asset + Legacy core.** Added exact dependency `@tesseract.js-data/osd@1.0.0` (`4.0.0_best_int/osd.traineddata.gz`, 4,320,130 bytes, SHA-256 `be028dda…`) and the three Legacy `tesseract.js-core@7.0.0` browser variants needed by `worker.detect()`. They are build-verified, recorded in `assets/runtime-manifest.json`, and served only by the existing authenticated immutable asset route; `osd` is not a downloadable catalog code.
+- **Language fixtures and tests.** Added real Japanese/Korean/Russian paragraph fixtures plus pinned test-only model bytes. Unit coverage adds 17 checks for defaults/migration/validation, script mapping/confidence gating, poor-OCR trigger, OsdDetector lifecycle, eligibility/dedupe/suppression/one-at-a-time/auto state transitions, one-shot activation, auto cancellation, copy, management UI, and asset allow-list. New real-Edge E2E adds 23 checks for default Ask, opt-out zero detection/requests and immediate Toast withdrawal, Not now, Don't ask again, accept/download/activate/re-OCR/reload/full-host-restart offline for Japanese/Korean/Russian, failure, cancel, silent auto mode, in-flight auto cancellation, and Simplified Chinese copy.
+
+### Changed
+
+- Detection decisions are keyed by image content hash + active-language fingerprint + catalog code; OSD results are cached in renderer memory per hash + fingerprint (bounded 64), and `Not now` snoozes a code only for the renderer session while permanent decline lives in host state. Offer coalescing allows at most one visible Toast; other languages defer in a queue.
+- `LanguageSettingsStore` normalizes the new status fields, preserves manual `download(code)` semantics, and adds `acceptOffer(code)`, `autoDownload(code)`, `declineOffer(code)`, `setOfferMissingLanguagePacks`, `setAutoDownloadDetected`, and partial `setPreferences`. Existing active-set transitions, worker reuse/swap, visible-image rerun, cache isolation, and download polling are reused unchanged.
+- Existing `activateAfterDownload` behavior remains for manual downloads. Accepting an offer keeps all existing active languages and adds the new one in canonical catalog order; there is deliberately no hard two-active-language cap and no automatic deactivation/migration of existing choices.
+- `scripts/build.mjs` allow-list/runtime manifest, `scripts/pack.mjs` required files, package metadata/lockfile, README, VERIFY, and THIRD_PARTY_NOTICES updated for v0.5.0. The v0.4.1 `engines.dsh: ">=0.2.3"` and authenticated route declarations remain.
+
+### Security / privacy
+
+- The renderer sends only catalog codes plus a validated `manual|offer|auto` intent and typed preference values; no request accepts a URL, path, hash, or filename. Existing HTTPS-pinned source, byte-size cap, content/size/SHA-256 verification, atomic state/pack writes, same-origin JSON checks, and 16 KiB body cap remain intact.
+- OSD/OCR detection and recognition are local renderer work; `osd` and Legacy core assets come from authenticated local routes. Model network I/O occurs only after manual Download, explicit offer acceptance, or explicit silent-auto opt-in. No image pixels or OCR text leave the device; no telemetry is added.
+
+### Preserved
+
+- Stock viewer DOM/appearance/gestures, transparent overlay, right-click menu, Copy image pixels, byte-identical Download, silent automatic OCR, warm OCR worker behavior, cache isolation, downloadable language management, and all existing v0.4.2 tests. Existing 52 unit checks and 35 real-Edge E2E checks still pass alongside the new coverage.
+
 ## [0.4.2] - 2026-12-20
 
 ### Added

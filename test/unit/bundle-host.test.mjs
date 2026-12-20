@@ -69,6 +69,7 @@ function loadClient() {
   };
   const exports = definition.factory((name) => {
     if (name === "react") return reactStub;
+    if (name === "@deepseek-ai/dsh-client-ui-primitives/client") return { Toast: () => null };
     throw new Error(`unexpected platform module: ${name}`);
   });
   return { exports, definition, created };
@@ -78,7 +79,11 @@ test("client bundle uses React only for the plugin settings section and register
   assert.match(SOURCE, /^\/\* dsh-image-text-select/);
   assert.match(SOURCE, /window\.__ModuleLoader__\.load\(\{/);
   const required = [...new Set([...SOURCE.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(required, ["react"], "React renders the Settings section; no other platform module is required");
+  assert.deepEqual(
+    required,
+    ["@deepseek-ai/dsh-client-ui-primitives/client", "react"],
+    "React renders settings; the shared DSH Toast is externalized rather than bundled",
+  );
   assert.doesNotMatch(SOURCE, /react-dom/);
   assert.doesNotMatch(SOURCE, /documentPreviews\.register/);
   assert.match(SOURCE, /settings\.section/);
@@ -113,7 +118,7 @@ test("apply starts invisible OCR and registers only the plugin-owned settings.se
     },
     slots: {
       inject: (name, factory) => {
-        assert.equal(name, "settings.section");
+        assert.ok(["settings.section", "shell.overlay"].includes(name));
         return factory();
       },
       register: (options, component) => {
@@ -130,13 +135,20 @@ test("apply starts invisible OCR and registers only the plugin-owned settings.se
   assert.equal(typeof enhancer.start, "function");
   assert.equal(typeof enhancer.stop, "function");
   assert.equal(enhancer.diagnostics.imagesSeen, 0);
-  assert.equal(registrations.length, 1);
-  assert.equal(registrations[0].options.name, "settings.section");
-  assert.equal(registrations[0].options.id, "dsh-image-text-select");
-  assert.equal(registrations[0].options.module, "dsh-image-text-select");
-  assert.equal(registrations[0].options.locale, "imageTextSelectLanguages");
-  assert.equal(registrations[0].options.label(), "OCR Languages");
-  assert.equal(typeof registrations[0].component, "function");
+  assert.equal(registrations.length, 2);
+  const settings = registrations.find((entry) => entry.options.name === "settings.section");
+  const overlay = registrations.find((entry) => entry.options.name === "shell.overlay");
+  assert.ok(settings);
+  assert.ok(overlay);
+  assert.equal(settings.options.id, "dsh-image-text-select");
+  assert.equal(settings.options.module, "dsh-image-text-select");
+  assert.equal(settings.options.locale, "imageTextSelectLanguages");
+  assert.equal(settings.options.label(), "OCR Languages");
+  assert.equal(typeof settings.component, "function");
+  assert.equal(overlay.options.id, "dsh-image-text-select-language-offer");
+  assert.equal(overlay.options.module, "dsh-image-text-select");
+  assert.equal(overlay.options.locale, "imageTextSelectLanguages");
+  assert.equal(typeof overlay.component, "function");
   assert.ok(created.some((tag) => tag.textContent.includes("[data-its-overlay]")));
   assert.ok(created.some((tag) => tag.dataset.pluginCss === STYLE_TAG_ID));
   assert.ok(created.some((tag) => tag.dataset.pluginCss === "dsh-image-text-select/languages.css"));
@@ -273,9 +285,13 @@ test("host routes are authenticated: immutable assets, management API, and catal
   assert.deepEqual(Object.keys(ASSET_FILES).sort(), [
     "lang/chi_sim.traineddata.gz",
     "lang/eng.traineddata.gz",
+    "lang/osd.traineddata.gz",
     "runtime/tesseract-core-lstm.wasm.js",
     "runtime/tesseract-core-relaxedsimd-lstm.wasm.js",
+    "runtime/tesseract-core-relaxedsimd.wasm.js",
     "runtime/tesseract-core-simd-lstm.wasm.js",
+    "runtime/tesseract-core-simd.wasm.js",
+    "runtime/tesseract-core.wasm.js",
     "runtime/worker.min.js",
   ]);
   for (const entry of Object.values(ASSET_FILES)) {

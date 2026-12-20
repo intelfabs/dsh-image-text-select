@@ -26,8 +26,10 @@ import {
 import { clampProgress } from "./geometry.js";
 import { hashBytes } from "./hash.js";
 import { prepareOcrInput, PreparationError } from "./image-preprocess.js";
+import { isPoorOcrResult, mapDetectedScript } from "./language-detection.js";
 import { normalizeTesseractResult } from "./normalize-result.js";
 import { OcrController } from "./ocr-controller.js";
+import { OsdDetector } from "./osd-detector.js";
 import {
   STOCK_IMAGE_SELECTOR,
   computeRotationLayout,
@@ -112,6 +114,7 @@ export function createStockOcrEnhancer(options = {}) {
   const cache = options.cache ?? resultCache;
   const debug = options.debug ?? readDebugFlag(win);
   const languageSettings = options.languageSettings ?? null;
+  const offerCenter = options.offerCenter ?? null;
   const languageSetFromSnapshot = (snapshot) =>
     computeLanguageSet(
       LANGUAGE_CATALOG,
@@ -134,9 +137,23 @@ export function createStockOcrEnhancer(options = {}) {
     overlaysMounted: 0,
     errors: 0,
     languageChanges: 0,
+    detectionsStarted: 0,
+    detectionsSucceeded: 0,
+    detectionsFailed: 0,
+    detectionsCancelled: 0,
+    detectionCacheHits: 0,
+    offersShown: 0,
+    offersAccepted: 0,
+    offersDeclined: 0,
+    offersSnoozed: 0,
+    autoDownloadsStarted: 0,
+    offerErrors: 0,
     activeLanguages: [...languageSet.codes],
     activeLanguageFingerprint: languageSet.fingerprint,
   };
+  if (offerCenter && typeof offerCenter.attachDiagnostics === "function") {
+    offerCenter.attachDiagnostics(diagnostics);
+  }
 
   const sessions = new Set();
   const sessionsByImg = new Map();
@@ -148,6 +165,21 @@ export function createStockOcrEnhancer(options = {}) {
   let started = false;
   let stopped = false;
   let scanQueued = false;
+  let offerDetectionEnabled = languageSettings
+    ? languageSettings.getSnapshot?.().offerMissingLanguagePacks !== false
+    : false;
+  let activeDetection = null;
+  let pendingDetection = null;
+  let detectionEpoch = 0;
+  const detectionCache = new Map();
+  const DETECTION_CACHE_LIMIT = 64;
+  const osdDetector = options.osdDetector !== undefined
+    ? options.osdDetector
+    : (offerCenter
+        ? new OsdDetector({
+            assetBase: resolveAssetBase(win?.location, doc, win),
+          })
+        : null);
 
   function publish(session) {
     const surface = session.surface;
@@ -682,6 +714,185 @@ export function createStockOcrEnhancer(options = {}) {
     }
   }
 
+  function rememberDetection(key, code) {
+    if (detectionCache.has(key)) detectionCache.delete(key);
+    detectionCache.set(key, code);
+    while (detectionCache.size > DETECTION_CACHE_LIMIT) {
+      detectionCache.delete(detectionCache.keys().next().value);
+    }
+  }
+
+  function cancelActiveDetection() {
+    detectionEpoch += 1;
+    pendingDetection = null;
+    if (!activeDetection) return;
+    const detection = activeDetection;
+    activeDetection = null;
+    detection.cancelled = true;
+    try {
+      osdDetector?.cancel?.();
+    } catch {
+      // The detection task also checks its epoch after every await.
+    }
+  }
+
+  function cancelDetectionForSession(session) {
+    if (activeDetection?.session === session) cancelActiveDetection();
+    else if (pendingDetection?.session === session) pendingDetection = null;
+  }
+
+  function submitLanguageCandidate(code, hash, languageFingerprint) {
+    if (!offerCenter || !languageSettings || stopped) return;
+    const snapshot = languageSettings.getSnapshot?.();
+    if (!snapshot || snapshot.offerMissingLanguagePacks !== true) return;
+    const entry = Array.isArray(snapshot.catalog)
+      ? snapshot.catalog.find((candidate) => candidate.code === code)
+      : null;
+    if (!entry) return;
+    offerCenter.handleCandidate({
+      code,
+      hash,
+      languageFingerprint,
+      displayName: entry.displayName,
+      nativeName: entry.nativeName,
+      bytes: entry.bytes,
+    });
+  }
+
+  function startDetection(task) {
+    if (!offerCenter || !osdDetector || stopped) return;
+    const epoch = detectionEpoch;
+    const detection = { cancelled: false, epoch, session: task.session };
+    activeDetection = detection;
+    diagnostics.detectionsStarted += 1;
+    void (async () => {
+      let cancelled = false;
+      try {
+        let blob = task.preparedBlob;
+        if (!blob) {
+          const prepared = await prepareOcrInput(task.session.img, { maxDim: MAX_OCR_DIM });
+          if (
+            epoch !== detectionEpoch ||
+            detection.cancelled ||
+            stopped ||
+            task.session.disposed
+          ) {
+            cancelled = true;
+            return;
+          }
+          blob = prepared.blob;
+        }
+        if (
+          epoch !== detectionEpoch ||
+          detection.cancelled ||
+          stopped ||
+          task.session.disposed
+        ) {
+          cancelled = true;
+          return;
+        }
+        const data = await osdDetector.detect(blob);
+        if (epoch !== detectionEpoch || detection.cancelled || stopped) {
+          cancelled = true;
+          return;
+        }
+        diagnostics.detectionsSucceeded += 1;
+        const code = mapDetectedScript(data);
+        rememberDetection(`${task.hash}|${task.languageFingerprint}`, code ?? null);
+        if (!code) return;
+        if (
+          task.session.disposed ||
+          stopped ||
+          task.session.result?.source?.hash !== task.hash ||
+          (task.sourceUrl && task.session.sourceUrl !== task.sourceUrl)
+        ) {
+          return;
+        }
+        submitLanguageCandidate(code, task.hash, task.languageFingerprint);
+      } catch (error) {
+        if (
+          detection.cancelled ||
+          epoch !== detectionEpoch ||
+          error?.code === "CANCELLED" ||
+          stopped
+        ) {
+          cancelled = true;
+          return;
+        }
+        diagnostics.detectionsFailed += 1;
+      } finally {
+        if (cancelled) diagnostics.detectionsCancelled += 1;
+        if (activeDetection === detection) activeDetection = null;
+        if (!stopped && !activeDetection && pendingDetection) {
+          const next = pendingDetection;
+          pendingDetection = null;
+          if (next.epoch === detectionEpoch && offerCenter.shouldDetect?.()) {
+            maybeDetectLanguage(next.session, next.result, {
+              hash: next.hash,
+              languageFingerprint: next.languageFingerprint,
+              preparedBlob: next.preparedBlob,
+            });
+          }
+        }
+      }
+    })();
+  }
+
+  function maybeDetectLanguage(session, result, context = {}) {
+    if (!offerCenter || !languageSettings || !osdDetector) return;
+    if (stopped || session.disposed || !result || !isPoorOcrResult(result)) return;
+    if (!offerCenter.shouldDetect?.()) return;
+    const hash = typeof context.hash === "string" && context.hash !== ""
+      ? context.hash
+      : result?.source?.hash;
+    const languageFingerprint =
+      typeof context.languageFingerprint === "string" && context.languageFingerprint !== ""
+        ? context.languageFingerprint
+        : languageSet.fingerprint;
+    if (typeof hash !== "string" || hash === "") return;
+    const cacheKey = `${hash}|${languageFingerprint}`;
+    if (detectionCache.has(cacheKey)) {
+      diagnostics.detectionCacheHits += 1;
+      const cachedCode = detectionCache.get(cacheKey);
+      if (cachedCode) submitLanguageCandidate(cachedCode, hash, languageFingerprint);
+      return;
+    }
+    const task = {
+      session,
+      result,
+      hash,
+      languageFingerprint,
+      preparedBlob: context.preparedBlob ?? null,
+      sourceUrl: session.sourceUrl,
+      epoch: detectionEpoch,
+    };
+    if (activeDetection) {
+      pendingDetection = task;
+      return;
+    }
+    startDetection(task);
+  }
+
+  function reevaluateLanguageOffers() {
+    if (!offerCenter || stopped) return;
+    for (const session of [...sessions]) {
+      if (
+        session.disposed ||
+        session.status !== "ready" ||
+        !session.result ||
+        !isVisibleImage(session.img, getStyle)
+      ) {
+        continue;
+      }
+      const hash = session.result?.source?.hash;
+      if (typeof hash !== "string" || hash === "") continue;
+      maybeDetectLanguage(session, session.result, {
+        hash,
+        languageFingerprint: session.result.languageFingerprint ?? languageSet.fingerprint,
+      });
+    }
+  }
+
   /**
    * Switch the OCR language/model set. The warm worker is reconfigured only
    * on a real fingerprint change; in-flight work becomes stale, old-language
@@ -695,6 +906,7 @@ export function createStockOcrEnhancer(options = {}) {
     ) {
       return false;
     }
+    cancelActiveDetection();
     languageSet = next;
     languageEpoch += 1;
     diagnostics.languageChanges += 1;
@@ -752,6 +964,13 @@ export function createStockOcrEnhancer(options = {}) {
 
   function handleLanguageSnapshot(snapshot) {
     if (stopped) return;
+    const nextOffersEnabled = snapshot?.offerMissingLanguagePacks !== false;
+    const offersWereEnabled = offerDetectionEnabled;
+    offerDetectionEnabled = nextOffersEnabled;
+    if (!nextOffersEnabled) {
+      cancelActiveDetection();
+      offerCenter?.withdrawForDisabled?.();
+    }
     const next = languageSetFromSnapshot(snapshot);
     const wasReady = languageReady;
     languageReady = Boolean(snapshot?.loaded);
@@ -789,6 +1008,7 @@ export function createStockOcrEnhancer(options = {}) {
         return;
       }
       applyLanguageSet(next);
+      if (nextOffersEnabled && !offersWereEnabled) reevaluateLanguageOffers();
       return;
     }
     if (!wasReady && languageReady && !stopped) {
@@ -802,6 +1022,9 @@ export function createStockOcrEnhancer(options = {}) {
           scheduleOcr(session);
         }
       }
+    }
+    if (nextOffersEnabled && !offersWereEnabled) {
+      reevaluateLanguageOffers();
     }
   }
 
@@ -926,6 +1149,10 @@ export function createStockOcrEnhancer(options = {}) {
         diagnostics.cacheHits += 1;
         session.autoRetries = 0;
         publishResult(session, cached);
+        maybeDetectLanguage(session, cached, {
+          hash,
+          languageFingerprint: jobLanguage.fingerprint,
+        });
         return;
       }
 
@@ -965,6 +1192,11 @@ export function createStockOcrEnhancer(options = {}) {
         .catch(() => {});
       session.autoRetries = 0;
       publishResult(session, result);
+      maybeDetectLanguage(session, result, {
+        hash,
+        languageFingerprint: jobLanguage.fingerprint,
+        preparedBlob: prepared.blob,
+      });
     } catch (error) {
       if (stale() || error?.code === "CANCELLED") return;
       diagnostics.errors += 1;
@@ -985,6 +1217,7 @@ export function createStockOcrEnhancer(options = {}) {
       session.retryTimer = 0;
     }
     if (activeJob?.session === session) cancelActiveJob(activeJob);
+    cancelDetectionForSession(session);
     session.jobSeq += 1;
     removeOverlay(session);
     if (session.rotation !== 0) clearRotationStyles(session);
@@ -1101,6 +1334,7 @@ export function createStockOcrEnhancer(options = {}) {
     cancelScheduled(session);
     if (session.retryTimer) clearTimer(session.retryTimer);
     if (activeJob?.session === session) cancelActiveJob(activeJob);
+    cancelDetectionForSession(session);
     pending.delete(session);
     session.resizeObserver?.disconnect();
     session.viewportObserver?.disconnect();
@@ -1236,6 +1470,12 @@ export function createStockOcrEnhancer(options = {}) {
     for (const session of [...sessions]) disposeSession(session);
     pending.clear();
     if (activeJob) cancelActiveJob(activeJob);
+    cancelActiveDetection();
+    try {
+      osdDetector?.dispose?.();
+    } catch {
+      // Best-effort OSD worker release while unloading.
+    }
     unsubscribeLanguage?.();
     unsubscribeLanguage = null;
     if (controller && typeof controller.dispose === "function") {

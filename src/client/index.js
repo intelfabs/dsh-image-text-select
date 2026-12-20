@@ -26,6 +26,8 @@ import {
 import { BINARY_EXTENSIONS, PLUGIN_NAME, SUPPORTED_EXTENSIONS, VIEWER_ID } from "./constants.js";
 import { resolveLanguageApiBase } from "../host/catalog.js";
 import { LanguageSettingsStore } from "./language-settings-store.js";
+import { LanguageOfferCenter } from "./language-offer-center.js";
+import { LanguageOfferHost } from "./language-offer-ui.js";
 import { LANGUAGE_UI_DICTIONARIES, LANGUAGE_UI_NAMESPACE } from "./language-ui-copy.js";
 import { LanguageSettingsPanel } from "./language-settings-ui.js";
 import { clampProgress, computeOcrSize, scaleBox, clipTokenVertical } from "./geometry.js";
@@ -41,13 +43,18 @@ export function apply(ctx) {
   const languageStore = new LanguageSettingsStore({
     apiBase: resolveLanguageApiBase(globalThis.location, globalThis.document, globalThis),
   });
-  const enhancer = createStockOcrEnhancer({ languageSettings: languageStore });
+  const offerCenter = new LanguageOfferCenter({ store: languageStore });
+  const enhancer = createStockOcrEnhancer({
+    languageSettings: languageStore,
+    offerCenter,
+  });
   ctx.effect(
     () => {
       const disposeEnhancer = enhancer.start();
       return () => {
         if (typeof disposeEnhancer === "function") disposeEnhancer();
         else enhancer.stop();
+        offerCenter.dispose();
         languageStore.dispose();
       };
     },
@@ -69,6 +76,19 @@ export function apply(ctx) {
       },
       function ImageTextSelectLanguageSettings(props) {
         return React.createElement(LanguageSettingsPanel, { ...props, store: languageStore });
+      },
+    ));
+  ctx.slots.inject("shell.overlay", () =>
+    ctx.slots.register(
+      {
+        name: "shell.overlay",
+        id: "dsh-image-text-select-language-offer",
+        module: PLUGIN_NAME,
+        order: 80,
+        locale: LANGUAGE_UI_NAMESPACE,
+      },
+      function ImageTextSelectLanguageOffer(props) {
+        return React.createElement(LanguageOfferHost, { ...props, offerCenter });
       },
     ));
   return enhancer;
@@ -96,4 +116,5 @@ export {
   normalizeOcrLine,
   shouldInsertSpace,
   normalizeTesseractResult,
+  LanguageOfferCenter,
 };

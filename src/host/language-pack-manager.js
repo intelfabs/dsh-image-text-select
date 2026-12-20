@@ -3,7 +3,8 @@
  *
  * Security / durability invariants:
  * - Only pinned built-in catalog entries are accepted; requests carry codes.
- * - Network I/O happens only from startDownload(), after an explicit click.
+ * - Network I/O happens only from startDownload(), after a manual click, an
+ *   explicit offer acceptance, or an explicitly enabled silent-auto request.
  * - Downloads are HTTPS-only, size-capped, SHA-256 verified, written to a
  *   temporary directory, and atomically renamed into a content-addressed path.
  * - Packs and settings live under the DSH cache directory, never under
@@ -16,8 +17,11 @@ import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile } 
 import os from "node:os";
 import path from "node:path";
 import {
+  DEFAULT_AUTO_DOWNLOAD_DETECTED,
   DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   DEFAULT_ACTIVE_LANGUAGES,
+  DEFAULT_OFFER_MISSING_LANGUAGE_PACKS,
+  DOWNLOAD_INTENTS,
   LANGUAGE_CATALOG,
   LANGUAGE_CATALOG_VERSION,
   MAX_LANGUAGE_PACK_BYTES,
@@ -82,6 +86,9 @@ function defaultState(catalog) {
     installed: {},
     active: catalog.filter((entry) => DEFAULT_ACTIVE_LANGUAGES.includes(entry.code)).map((entry) => entry.code),
     activateAfterDownload: DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
+    offerMissingLanguagePacks: DEFAULT_OFFER_MISSING_LANGUAGE_PACKS,
+    autoDownloadDetected: DEFAULT_AUTO_DOWNLOAD_DETECTED,
+    declinedLanguageOffers: [],
   };
 }
 
@@ -148,6 +155,7 @@ export class LanguagePackManager {
       : Math.max(0, Math.min(100, Math.round((job.receivedBytes / total) * 100)));
     return {
       code: job.code,
+      intent: job.intent,
       phase: job.phase,
       receivedBytes: job.receivedBytes,
       totalBytes: total,
@@ -182,6 +190,9 @@ export class LanguagePackManager {
       catalog,
       active: [...this.state.active],
       activateAfterDownload: this.state.activateAfterDownload,
+      offerMissingLanguagePacks: this.state.offerMissingLanguagePacks,
+      autoDownloadDetected: this.state.autoDownloadDetected,
+      declinedLanguageOffers: [...this.state.declinedLanguageOffers],
       languageSet,
       jobs,
     };
@@ -195,7 +206,31 @@ export class LanguagePackManager {
       ),
       active: [...state.active],
       activateAfterDownload: state.activateAfterDownload !== false,
+      offerMissingLanguagePacks: state.offerMissingLanguagePacks !== false,
+      autoDownloadDetected: state.autoDownloadDetected === true,
+      declinedLanguageOffers: Array.isArray(state.declinedLanguageOffers)
+        ? [...state.declinedLanguageOffers]
+        : [],
     };
+  }
+
+  nextState(overrides = {}) {
+    const current = this.state;
+    return {
+      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+      installed: overrides.installed ?? current.installed,
+      active: overrides.active ?? current.active,
+      activateAfterDownload: overrides.activateAfterDownload ?? current.activateAfterDownload,
+      offerMissingLanguagePacks: overrides.offerMissingLanguagePacks ?? current.offerMissingLanguagePacks,
+      autoDownloadDetected: overrides.autoDownloadDetected ?? current.autoDownloadDetected,
+      declinedLanguageOffers: overrides.declinedLanguageOffers ?? current.declinedLanguageOffers,
+    };
+  }
+
+  autoDownloadAllowedLocked(code) {
+    return this.state.offerMissingLanguagePacks === true &&
+      this.state.autoDownloadDetected === true &&
+      !this.state.declinedLanguageOffers.includes(code);
   }
 
   packDir(entry) {
@@ -252,6 +287,9 @@ export class LanguagePackManager {
           installed: input.installed,
           active: input.active,
           activateAfterDownload: input.activateAfterDownload,
+          offerMissingLanguagePacks: input.offerMissingLanguagePacks,
+          autoDownloadDetected: input.autoDownloadDetected,
+          declinedLanguageOffers: input.declinedLanguageOffers,
         })
       : "";
     if (!stateExists || needsWrite || previousKey !== JSON.stringify(this.state)) {
@@ -338,8 +376,48 @@ export class LanguagePackManager {
     ) {
       changed = true;
     }
+    const rawOfferMissingLanguagePacks = input?.offerMissingLanguagePacks;
+    const offerMissingLanguagePacks =
+      rawOfferMissingLanguagePacks === false ? false : DEFAULT_OFFER_MISSING_LANGUAGE_PACKS;
+    if (
+      typeof rawOfferMissingLanguagePacks !== "boolean" ||
+      rawOfferMissingLanguagePacks !== offerMissingLanguagePacks
+    ) {
+      changed = true;
+    }
+    const rawAutoDownloadDetected = input?.autoDownloadDetected;
+    const autoDownloadDetected =
+      rawAutoDownloadDetected === true ? true : DEFAULT_AUTO_DOWNLOAD_DETECTED;
+    if (
+      typeof rawAutoDownloadDetected !== "boolean" ||
+      rawAutoDownloadDetected !== autoDownloadDetected
+    ) {
+      changed = true;
+    }
+    const rawDeclined = input?.declinedLanguageOffers;
+    const rawDeclinedCodes = Array.isArray(rawDeclined)
+      ? rawDeclined.filter((code) => typeof code === "string")
+      : [];
+    const declined = new Set(rawDeclinedCodes);
+    const declinedLanguageOffers = this.catalog
+      .filter((entry) => !entry.bundled && declined.has(entry.code))
+      .map((entry) => entry.code);
+    if (
+      !Array.isArray(rawDeclined) ||
+      JSON.stringify(rawDeclined) !== JSON.stringify(declinedLanguageOffers)
+    ) {
+      changed = true;
+    }
     return {
-      state: { schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active, activateAfterDownload },
+      state: {
+        schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+        installed,
+        active,
+        activateAfterDownload,
+        offerMissingLanguagePacks,
+        autoDownloadDetected,
+        declinedLanguageOffers,
+      },
       changed,
     };
   }
@@ -369,6 +447,9 @@ export class LanguagePackManager {
       installed,
       active,
       activateAfterDownload: this.state.activateAfterDownload,
+      offerMissingLanguagePacks: this.state.offerMissingLanguagePacks,
+      autoDownloadDetected: this.state.autoDownloadDetected,
+      declinedLanguageOffers: [...this.state.declinedLanguageOffers],
     };
     await this.writeStateLocked(this.state);
     return true;
@@ -380,11 +461,27 @@ export class LanguagePackManager {
       `state.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
     );
     const activateAfterDownload = state.activateAfterDownload === false ? false : DEFAULT_ACTIVATE_AFTER_DOWNLOAD;
-    const text = JSON.stringify({
+    const offerMissingLanguagePacks =
+      state.offerMissingLanguagePacks === false ? false : DEFAULT_OFFER_MISSING_LANGUAGE_PACKS;
+    const autoDownloadDetected =
+      state.autoDownloadDetected === true ? true : DEFAULT_AUTO_DOWNLOAD_DETECTED;
+    const declined = new Set(
+      Array.isArray(state.declinedLanguageOffers) ? state.declinedLanguageOffers : [],
+    );
+    const declinedLanguageOffers = this.catalog
+      .filter((entry) => !entry.bundled && declined.has(entry.code))
+      .map((entry) => entry.code);
+    const normalized = {
       schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
       installed: state.installed,
       active: state.active,
       activateAfterDownload,
+      offerMissingLanguagePacks,
+      autoDownloadDetected,
+      declinedLanguageOffers,
+    };
+    const text = JSON.stringify({
+      ...normalized,
     }, null, 2) + "\n";
     let handle;
     try {
@@ -394,7 +491,7 @@ export class LanguagePackManager {
       await handle.close();
       handle = null;
       await rename(tmpFile, this.stateFile);
-      this.state = this.cloneState({ ...state, activateAfterDownload });
+      this.state = this.cloneState(normalized);
     } catch (error) {
       if (handle) await handle.close().catch(() => {});
       await rm(tmpFile, { force: true }).catch(() => {});
@@ -440,26 +537,51 @@ export class LanguagePackManager {
     });
   }
 
-  async startDownload(code) {
+  async startDownload(code, options = {}) {
     const entry = this.entry(code);
     if (!entry) throw new LanguagePackError("UNKNOWN_LANGUAGE", "That language is not in the supported catalog.");
     if (this.disposed) throw new LanguagePackError("DISPOSED", "The language pack manager is no longer available.");
+    const intent = options && options.intent !== undefined ? options.intent : "manual";
+    if (typeof intent !== "string" || !DOWNLOAD_INTENTS.includes(intent)) {
+      throw new LanguagePackError("INVALID_REQUEST", "Unknown language-pack download intent.");
+    }
     let startedJob = null;
     const result = await this.withLock(async () => {
       await this.ensureLoadedLocked();
       await this.reconcileInstalledLocked();
       if (entry.bundled) throw new LanguagePackError("ALREADY_BUNDLED", "That language is already included offline.");
+      if (intent === "auto") {
+        if (this.state.offerMissingLanguagePacks !== true || this.state.autoDownloadDetected !== true) {
+          throw new LanguagePackError(
+            "AUTO_DOWNLOAD_DISABLED",
+            "Automatic language-pack downloads are disabled.",
+          );
+        }
+        if (this.state.declinedLanguageOffers.includes(code)) {
+          throw new LanguagePackError("OFFER_DECLINED", "Language-pack offers are disabled for this language.");
+        }
+      }
       if (this.state.installed[code]) {
+        if (intent === "offer" && !this.state.active.includes(code)) {
+          const active = this.catalog
+            .filter((candidate) => candidate.code === code || this.state.active.includes(candidate.code))
+            .map((candidate) => candidate.code);
+          await this.writeStateLocked(this.nextState({ active }));
+        }
         return { statusCode: 200, status: this.buildStatusLocked() };
       }
       const existing = this.jobs.get(code);
       if (existing && existing.phase !== "error") {
+        if (intent === "offer" && existing.intent !== "offer") {
+          existing.intent = "offer";
+        }
         return { statusCode: 202, status: this.buildStatusLocked() };
       }
       if (existing) this.jobs.delete(code);
       const controller = new AbortController();
       const job = {
         code,
+        intent,
         phase: "downloading",
         receivedBytes: 0,
         totalBytes: entry.bytes,
@@ -528,7 +650,13 @@ export class LanguagePackManager {
           throw new LanguagePackError("CANCELLED", "Download was cancelled.");
         }
         try {
-          await this.commitInstalledLocked(entry);
+          if (
+            job.intent === "auto" &&
+            !this.autoDownloadAllowedLocked(entry.code)
+          ) {
+            throw new LanguagePackError("CANCELLED", "Download was cancelled.");
+          }
+          await this.commitInstalledLocked(entry, job);
           this.jobs.delete(entry.code);
         } catch (error) {
           if (downloaded?.created) {
@@ -675,7 +803,7 @@ export class LanguagePackManager {
     }
   }
 
-  async commitInstalledLocked(entry) {
+  async commitInstalledLocked(entry, job = null) {
     const installed = {
       ...this.state.installed,
       [entry.code]: {
@@ -685,18 +813,21 @@ export class LanguagePackManager {
         installedAt: this.now(),
       },
     };
-    const activateAfterDownload = this.state.activateAfterDownload !== false;
+    const intent = job?.intent ?? "manual";
+    let activate = false;
+    if (intent === "offer") {
+      activate = true;
+    } else if (intent === "auto") {
+      activate = this.autoDownloadAllowedLocked(entry.code);
+    } else {
+      activate = this.state.activateAfterDownload !== false;
+    }
     let active = [...this.state.active];
-    if (activateAfterDownload) {
+    if (activate) {
       const requested = new Set([...active, entry.code]);
       active = this.catalog.filter((candidate) => requested.has(candidate.code)).map((candidate) => candidate.code);
     }
-    await this.writeStateLocked({
-      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
-      installed,
-      active,
-      activateAfterDownload,
-    });
+    await this.writeStateLocked(this.nextState({ installed, active }));
     // Best-effort garbage collection of older versions of the same language.
     const langDir = path.join(this.packsDir, entry.code);
     try {
@@ -764,10 +895,7 @@ export class LanguagePackManager {
       let active = this.state.active.filter((candidate) => candidate !== code);
       if (active.length === 0) active = catalogDefaultActive(this.catalog);
       await this.writeStateLocked({
-        schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
-        installed,
-        active,
-        activateAfterDownload: this.state.activateAfterDownload,
+        ...this.nextState({ installed, active }),
       });
       this.verifiedFiles.delete(this.packFile(entry));
       await rm(path.join(this.packsDir, code), { recursive: true, force: true }).catch(() => {});
@@ -802,13 +930,80 @@ export class LanguagePackManager {
         .filter((entry) => requested.includes(entry.code))
         .map((entry) => entry.code);
       await this.writeStateLocked({
-        schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
-        installed: this.state.installed,
-        active,
-        activateAfterDownload: this.state.activateAfterDownload,
+        ...this.nextState({ active }),
       });
       return this.buildStatusLocked();
     });
+  }
+
+  /** Validate and persist any subset of boolean language-pack preferences. */
+  async setPreferences(preferences) {
+    if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+      throw new LanguagePackError("INVALID_SETTING", "Language-pack preferences must be an object.");
+    }
+    const allowed = ["activateAfterDownload", "offerMissingLanguagePacks", "autoDownloadDetected"];
+    const updates = {};
+    let hasRecognized = false;
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(preferences, key)) continue;
+      hasRecognized = true;
+      if (typeof preferences[key] !== "boolean") {
+        throw new LanguagePackError("INVALID_SETTING", "Language-pack preferences must be true or false.");
+      }
+      updates[key] = preferences[key];
+    }
+    if (!hasRecognized) {
+      throw new LanguagePackError("INVALID_SETTING", "Choose at least one language-pack preference.");
+    }
+    const { status, pending } = await this.withLock(async () => {
+      await this.ensureLoadedLocked();
+      await this.reconcileInstalledLocked();
+      const next = {
+        activateAfterDownload: this.state.activateAfterDownload,
+        offerMissingLanguagePacks: this.state.offerMissingLanguagePacks,
+        autoDownloadDetected: this.state.autoDownloadDetected,
+        ...updates,
+      };
+      const changed =
+        next.activateAfterDownload !== this.state.activateAfterDownload ||
+        next.offerMissingLanguagePacks !== this.state.offerMissingLanguagePacks ||
+        next.autoDownloadDetected !== this.state.autoDownloadDetected;
+      if (changed) {
+        await this.writeStateLocked(this.nextState(next));
+      }
+      const waiting = [];
+      if (!next.offerMissingLanguagePacks || !next.autoDownloadDetected) {
+        for (const job of this.jobs.values()) {
+          if (job.intent !== "auto" || job.cancelled) continue;
+          if (job.phase !== "downloading" && job.phase !== "verifying") continue;
+          job.cancelled = true;
+          job.phase = "cancelling";
+          try {
+            job.controller?.abort(new LanguagePackError("CANCELLED", "Download was cancelled."));
+          } catch {
+            // Already aborted.
+          }
+          if (job.done) waiting.push(Promise.resolve(job.done).catch(() => {}));
+        }
+      }
+      return { status: this.buildStatusLocked(), pending: waiting };
+    });
+    if (pending.length > 0) {
+      let timer;
+      try {
+        await Promise.race([
+          Promise.all(pending),
+          new Promise((resolve) => {
+            timer = setTimeout(resolve, 5_000);
+            timer.unref?.();
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+      return this.getStatus();
+    }
+    return status;
   }
 
   /**
@@ -820,17 +1015,39 @@ export class LanguagePackManager {
     if (typeof enabled !== "boolean") {
       throw new LanguagePackError("INVALID_SETTING", "The automatic activation setting must be true or false.");
     }
+    return this.setPreferences({ activateAfterDownload: enabled });
+  }
+
+  async setOfferMissingLanguagePacks(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguagePackError("INVALID_SETTING", "The missing-language offer setting must be true or false.");
+    }
+    return this.setPreferences({ offerMissingLanguagePacks: enabled });
+  }
+
+  async setAutoDownloadDetected(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguagePackError("INVALID_SETTING", "The automatic download setting must be true or false.");
+    }
+    return this.setPreferences({ autoDownloadDetected: enabled });
+  }
+
+  /** Permanently suppress missing-language offers for one catalog code. */
+  async declineLanguageOffer(code) {
+    const entry = this.entry(code);
+    if (!entry) throw new LanguagePackError("UNKNOWN_LANGUAGE", "That language is not in the supported catalog.");
+    if (entry.bundled) {
+      throw new LanguagePackError("BUNDLED_LANGUAGE", "Bundled offline languages cannot be declined.");
+    }
     return this.withLock(async () => {
       await this.ensureLoadedLocked();
       await this.reconcileInstalledLocked();
-      if (this.state.activateAfterDownload !== enabled) {
-        await this.writeStateLocked({
-          schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
-          installed: this.state.installed,
-          active: this.state.active,
-          activateAfterDownload: enabled,
-        });
-      }
+      if (this.state.declinedLanguageOffers.includes(code)) return this.buildStatusLocked();
+      const declined = new Set([...this.state.declinedLanguageOffers, code]);
+      const declinedLanguageOffers = this.catalog
+        .filter((candidate) => !candidate.bundled && declined.has(candidate.code))
+        .map((candidate) => candidate.code);
+      await this.writeStateLocked(this.nextState({ declinedLanguageOffers }));
       return this.buildStatusLocked();
     });
   }
@@ -842,10 +1059,7 @@ export class LanguagePackManager {
     let active = this.state.active.filter((candidate) => candidate !== code);
     if (active.length === 0) active = catalogDefaultActive(this.catalog);
     await this.writeStateLocked({
-      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
-      installed,
-      active,
-      activateAfterDownload: this.state.activateAfterDownload,
+      ...this.nextState({ installed, active }),
     });
   }
 

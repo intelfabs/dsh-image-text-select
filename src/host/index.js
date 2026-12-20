@@ -1,10 +1,10 @@
 /**
  * Host half of dsh-image-text-select.
  *
- * Serves the plugin's immutable OCR runtime files, its authenticated
+ * Serves the plugin's immutable OCR/OSD runtime assets, its authenticated
  * language-pack management API, and catalog-validated OCR model bytes through
- * the DSH WebServer. Image pixels never pass through these routes; OCR runs
- * entirely in the browser.
+ * the DSH WebServer. Image pixels never pass through these routes; OCR and
+ * script detection run entirely in the browser.
  */
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

@@ -42,6 +42,8 @@
     .zoomMenu button:hover, .stockMenu button:hover { background: #f0f1f3; }
     .stockMenu { position: fixed; z-index: 2147483600; min-width: 190px; padding: 6px; border: .5px solid #d5d7dc; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); display: flex; flex-direction: column; gap: 2px; }
     .stockMenu .sep { height: 1px; background: #eceef1; margin: 4px 6px; }
+    .harnessToast { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 1100; width: max-content; max-width: min(640px, calc(100vw - 48px)); padding: 12px 16px; border-radius: 14px; background: #1f2937; color: #f9fafb; box-shadow: 0 12px 32px rgba(0, 0, 0, .28); font-size: 14px; line-height: 22px; pointer-events: none; }
+    .harnessToast button { display: inline; margin-inline: 3px; padding: 0; border: 0; background: none; color: #93c5fd; font: inherit; cursor: pointer; pointer-events: auto; }
   </style>
 </head>
 <body>
@@ -73,18 +75,61 @@
       harness.stockCopyLog = [];
       harness.stockSaveLog = [];
       harness.sectionRegistration = null;
+      harness.overlayRegistration = null;
       harness.localeDictionaries = {};
       harness.disposers = [];
       harness.managementRoot = null;
+      harness.overlayRoot = null;
+      harness.overlayHost = null;
+      harness.locale = params.get("lang") === "zh" ? "zh" : "en";
 
       function translate(namespace, key, params) {
         const dictionaries = harness.localeDictionaries[namespace] || {};
-        const dictionary = dictionaries.en || {};
+        const dictionary = dictionaries[harness.locale] || dictionaries.en || {};
         let text = dictionary[key] ?? key;
         if (params) {
           for (const [name, value] of Object.entries(params)) text = text.replaceAll("{" + name + "}", String(value));
         }
         return text;
+      }
+
+      // Test double for DSH's shared @deepseek-ai/dsh-client-ui-primitives/client Toast.
+      // It mirrors the real prop contract and body-portaled role="alert" markup.
+      function HarnessToast({ text, actions = [], holdMs = 3000, onDone }) {
+        const [visible, setVisible] = React.useState(true);
+        React.useEffect(() => {
+          const timer = setTimeout(() => {
+            setVisible(false);
+            try { onDone?.(); } catch (error) { console.error(error); }
+          }, holdMs + 1000);
+          return () => clearTimeout(timer);
+        }, [holdMs]);
+        if (!visible) return null;
+        return ReactDOM.createPortal(
+          React.createElement(
+            "div",
+            { className: "harnessToast", role: "alert", "data-harness-toast": "true" },
+            React.createElement(
+              "span",
+              null,
+              text,
+              actions.map((action, index) => React.createElement(
+                React.Fragment,
+                { key: String(action.label) + ":" + index },
+                action.prefix || "",
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => { action.onClick?.(); },
+                  },
+                  action.label,
+                ),
+              )),
+            ),
+          ),
+          document.body,
+        );
       }
 
       function closeZoomMenu() {
@@ -486,9 +531,11 @@
         if (!registration || registration.id !== "dsh-image-text-select") throw new Error("Plugin registration missing");
         const plugin = registration.factory((name) => {
           if (name === "react") return window.React;
+          if (name === "@deepseek-ai/dsh-client-ui-primitives/client") return { Toast: HarnessToast };
           throw new Error("Unexpected platform module: " + name);
         });
         harness.sectionRegistration = null;
+        harness.overlayRegistration = null;
         harness.localeDictionaries = {};
         harness.disposers = [];
         let enhancer = null;
@@ -503,18 +550,26 @@
         };
         const slots = {
           inject(name, factory) {
-            if (name === "settings.section") {
+            if (name === "settings.section" || name === "shell.overlay") {
               const dispose = factory();
               return typeof dispose === "function" ? dispose : () => {};
             }
             return () => {};
           },
           register(options, component) {
-            if (options?.name !== "settings.section") throw new Error("Unexpected slot registration: " + options?.name);
-            harness.sectionRegistration = { options, component };
-            return () => {
-              if (harness.sectionRegistration?.component === component) harness.sectionRegistration = null;
-            };
+            if (options?.name === "settings.section") {
+              harness.sectionRegistration = { options, component };
+              return () => {
+                if (harness.sectionRegistration?.component === component) harness.sectionRegistration = null;
+              };
+            }
+            if (options?.name === "shell.overlay") {
+              harness.overlayRegistration = { options, component };
+              return () => {
+                if (harness.overlayRegistration?.component === component) harness.overlayRegistration = null;
+              };
+            }
+            throw new Error("Unexpected slot registration: " + options?.name);
           },
         };
         plugin.apply({
@@ -526,6 +581,18 @@
           slots,
           locale,
         });
+        if (harness.overlayRegistration) {
+          const host = document.createElement("div");
+          host.id = "pluginOverlayHost";
+          host.style.display = "contents";
+          document.body.appendChild(host);
+          const namespace = harness.overlayRegistration.options.locale || "imageTextSelectLanguages";
+          const t = (key, params) => translate(namespace, key, params);
+          const root = ReactDOM.createRoot(host);
+          root.render(React.createElement(harness.overlayRegistration.component, { t }));
+          harness.overlayRoot = root;
+          harness.overlayHost = host;
+        }
         harness.plugin = plugin;
         enhancer = {
           dispose: () => {
@@ -534,6 +601,11 @@
             }
             harness.disposers = [];
             harness.closeManagement();
+            try { harness.overlayRoot?.unmount(); } catch {}
+            harness.overlayRoot = null;
+            harness.overlayHost?.remove();
+            harness.overlayHost = null;
+            harness.overlayRegistration = null;
             harness.enhancer = null;
           },
         };

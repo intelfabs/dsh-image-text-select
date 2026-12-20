@@ -52,8 +52,12 @@ const required = [
   "assets/runtime/tesseract-core-relaxedsimd-lstm.wasm.js",
   "assets/runtime/tesseract-core-simd-lstm.wasm.js",
   "assets/runtime/tesseract-core-lstm.wasm.js",
+  "assets/runtime/tesseract-core-relaxedsimd.wasm.js",
+  "assets/runtime/tesseract-core-simd.wasm.js",
+  "assets/runtime/tesseract-core.wasm.js",
   "assets/lang/eng.traineddata.gz",
   "assets/lang/chi_sim.traineddata.gz",
+  "assets/lang/osd.traineddata.gz",
 ];
 for (const pathRequired of required) {
   if (!files.includes(pathRequired)) throw new Error(`Tarball missing required file: ${pathRequired}`);

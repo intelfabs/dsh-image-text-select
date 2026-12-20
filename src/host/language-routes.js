@@ -31,6 +31,8 @@ const STATUS_BY_CODE = {
   ALREADY_BUNDLED: 409,
   NOT_INSTALLED: 409,
   DOWNLOAD_IN_PROGRESS: 409,
+  AUTO_DOWNLOAD_DISABLED: 409,
+  OFFER_DECLINED: 409,
   DISPOSED: 503,
   STORAGE_ERROR: 500,
   INVALID_CATALOG: 500,
@@ -91,7 +93,10 @@ function sameOrigin(request) {
  *   POST cancel   {code}
  *   POST remove   {code}
  *   POST active   {languages: string[]}
- *   POST preferences {activateAfterDownload: boolean}
+ *   POST preferences {activateAfterDownload?: boolean,
+ *                     offerMissingLanguagePacks?: boolean,
+ *                     autoDownloadDetected?: boolean}
+ *   POST decline  {code}
  */
 export function createLanguageApiHandler(manager) {
   return async function languageApiHandler(request, response) {
@@ -122,7 +127,7 @@ export function createLanguageApiHandler(manager) {
         return;
       }
 
-      if (!["download", "cancel", "remove", "active", "preferences"].includes(action)) {
+      if (!["download", "cancel", "remove", "active", "preferences", "decline"].includes(action)) {
         errorResponse(response, 404, "NOT_FOUND", "Unknown language-pack endpoint.");
         return;
       }
@@ -149,7 +154,7 @@ export function createLanguageApiHandler(manager) {
         return;
       }
       if (action === "preferences") {
-        const status = await manager.setActivateAfterDownload(body.activateAfterDownload);
+        const status = await manager.setPreferences(body);
         jsonResponse(response, 200, status);
         return;
       }
@@ -159,10 +164,16 @@ export function createLanguageApiHandler(manager) {
         throw new LanguagePackError("INVALID_REQUEST", "A catalog language code is required.");
       }
       if (action === "download") {
-        const result = await manager.startDownload(code);
+        const options = Object.prototype.hasOwnProperty.call(body, "intent")
+          ? { intent: body.intent }
+          : {};
+        const result = await manager.startDownload(code, options);
         jsonResponse(response, result.statusCode, result.status);
       } else if (action === "cancel") {
         const status = await manager.cancelDownload(code);
+        jsonResponse(response, 200, status);
+      } else if (action === "decline") {
+        const status = await manager.declineLanguageOffer(code);
         jsonResponse(response, 200, status);
       } else {
         const status = await manager.remove(code);

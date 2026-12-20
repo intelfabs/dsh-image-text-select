@@ -6,8 +6,10 @@
  * model download only when download(code) posts an explicit user action.
  */
 import {
+  DEFAULT_AUTO_DOWNLOAD_DETECTED,
   DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   DEFAULT_ACTIVE_LANGUAGES,
+  DEFAULT_OFFER_MISSING_LANGUAGE_PACKS,
   LANGUAGE_API_ROUTE,
   LANGUAGE_CATALOG,
   computeLanguageSet,
@@ -52,6 +54,9 @@ export function defaultLanguageSnapshot(catalog = LANGUAGE_CATALOG) {
     catalog: entries,
     active,
     activateAfterDownload: DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
+    offerMissingLanguagePacks: DEFAULT_OFFER_MISSING_LANGUAGE_PACKS,
+    autoDownloadDetected: DEFAULT_AUTO_DOWNLOAD_DETECTED,
+    declinedLanguageOffers: [],
     languageSet: computeLanguageSet(catalog, active),
     jobs: {},
     revision: 0,
@@ -129,11 +134,19 @@ export function normalizeLanguageStatus(raw, catalog = LANGUAGE_CATALOG) {
       jobs[entry.code] = sanitizeJob(rawJob, entry.code, entry.bytes);
     }
   }
+  const rawDeclined = Array.isArray(raw.declinedLanguageOffers) ? raw.declinedLanguageOffers : [];
+  const declinedSet = new Set(rawDeclined.filter((code) => typeof code === "string"));
+  const declinedLanguageOffers = builtIn
+    .filter((entry) => !entry.bundled && declinedSet.has(entry.code))
+    .map((entry) => entry.code);
   return {
     schemaVersion: 1,
     catalog: entries,
     active,
     activateAfterDownload: raw.activateAfterDownload !== false,
+    offerMissingLanguagePacks: raw.offerMissingLanguagePacks !== false,
+    autoDownloadDetected: raw.autoDownloadDetected === true,
+    declinedLanguageOffers,
     languageSet: computeLanguageSet(builtIn, active),
     jobs,
   };
@@ -156,6 +169,9 @@ function snapshotSignature(snapshot) {
     catalog: snapshot.catalog.map((entry) => [entry.code, entry.installed, entry.state]),
     active: snapshot.active,
     activateAfterDownload: snapshot.activateAfterDownload,
+    offerMissingLanguagePacks: snapshot.offerMissingLanguagePacks,
+    autoDownloadDetected: snapshot.autoDownloadDetected,
+    declinedLanguageOffers: snapshot.declinedLanguageOffers,
     jobs: Object.values(snapshot.jobs)
       .map((job) => [job.code, job.phase, job.receivedBytes, job.totalBytes, job.percent, job.error?.code ?? ""]),
   });
@@ -349,11 +365,80 @@ export class LanguageSettingsStore {
     return this.postAction("active", { languages });
   }
 
+  async setPreferences(preferences) {
+    if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+      throw new LanguageSettingsError("INVALID_SETTING", "Language-pack preferences must be an object.");
+    }
+    const allowed = ["activateAfterDownload", "offerMissingLanguagePacks", "autoDownloadDetected"];
+    const normalized = {};
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(preferences, key)) continue;
+      if (typeof preferences[key] !== "boolean") {
+        throw new LanguageSettingsError("INVALID_SETTING", "Language-pack preferences must be true or false.");
+      }
+      normalized[key] = preferences[key];
+    }
+    if (Object.keys(normalized).length === 0) {
+      throw new LanguageSettingsError("INVALID_SETTING", "Choose at least one language-pack preference.");
+    }
+    return this.postAction("preferences", normalized);
+  }
+
   async setActivateAfterDownload(enabled) {
     if (typeof enabled !== "boolean") {
       throw new LanguageSettingsError("INVALID_SETTING", "The automatic activation setting must be true or false.");
     }
-    return this.postAction("preferences", { activateAfterDownload: enabled });
+    return this.setPreferences({ activateAfterDownload: enabled });
+  }
+
+  async setOfferMissingLanguagePacks(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguageSettingsError("INVALID_SETTING", "The missing-language offer setting must be true or false.");
+    }
+    return this.setPreferences({ offerMissingLanguagePacks: enabled });
+  }
+
+  async setAutoDownloadDetected(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguageSettingsError("INVALID_SETTING", "The automatic download setting must be true or false.");
+    }
+    return this.setPreferences({ autoDownloadDetected: enabled });
+  }
+
+  validateOfferLanguage(code) {
+    if (typeof code !== "string" || code === "") {
+      throw new LanguageSettingsError("UNKNOWN_LANGUAGE", "That language is not in the supported catalog.");
+    }
+    const entry = Array.isArray(this.catalog) ? this.catalog.find((item) => item.code === code) : null;
+    if (!entry) {
+      throw new LanguageSettingsError("UNKNOWN_LANGUAGE", "That language is not in the supported catalog.");
+    }
+    if (entry.bundled) {
+      throw new LanguageSettingsError("BUNDLED_LANGUAGE", "Bundled offline languages cannot be offered.");
+    }
+    return entry;
+  }
+
+  /** One-shot explicit offer acceptance: the host activates this code on success. */
+  async acceptOffer(code) {
+    this.validateOfferLanguage(code);
+    return this.postAction("download", { code, intent: "offer" });
+  }
+
+  /** Silent automatic download, gated again by host preferences and decline state. */
+  async autoDownload(code) {
+    this.validateOfferLanguage(code);
+    return this.postAction("download", { code, intent: "auto" });
+  }
+
+  /** Permanently decline offers for one downloadable catalog language. */
+  async declineOffer(code) {
+    this.validateOfferLanguage(code);
+    return this.postAction("decline", { code });
+  }
+
+  async declineLanguageOffer(code) {
+    return this.declineOffer(code);
   }
 
   dispose() {
