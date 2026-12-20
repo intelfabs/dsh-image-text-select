@@ -20,6 +20,7 @@ export const LANGUAGE_MODEL_BASE_OVERRIDE_GLOBAL = "__DSH_IMAGE_TEXT_SELECT_LANG
 
 export const BUNDLED_LANGUAGE_CODES = Object.freeze(["eng", "chi_sim"]);
 export const DEFAULT_ACTIVE_LANGUAGES = Object.freeze(["eng", "chi_sim"]);
+export const DEFAULT_ACTIVATE_AFTER_DOWNLOAD = true;
 
 const CATALOG_DATA = Object.freeze([
   {

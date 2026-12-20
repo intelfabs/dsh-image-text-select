@@ -16,6 +16,7 @@ import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile } 
 import os from "node:os";
 import path from "node:path";
 import {
+  DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   DEFAULT_ACTIVE_LANGUAGES,
   LANGUAGE_CATALOG,
   LANGUAGE_CATALOG_VERSION,
@@ -80,6 +81,7 @@ function defaultState(catalog) {
     schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
     installed: {},
     active: catalog.filter((entry) => DEFAULT_ACTIVE_LANGUAGES.includes(entry.code)).map((entry) => entry.code),
+    activateAfterDownload: DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   };
 }
 
@@ -179,6 +181,7 @@ export class LanguagePackManager {
       schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
       catalog,
       active: [...this.state.active],
+      activateAfterDownload: this.state.activateAfterDownload,
       languageSet,
       jobs,
     };
@@ -191,6 +194,7 @@ export class LanguagePackManager {
         Object.entries(state.installed).map(([code, value]) => [code, { ...value }]),
       ),
       active: [...state.active],
+      activateAfterDownload: state.activateAfterDownload !== false,
     };
   }
 
@@ -243,7 +247,12 @@ export class LanguagePackManager {
     const sanitized = await this.sanitizeStateLocked(input);
     this.state = sanitized.state;
     const previousKey = input
-      ? JSON.stringify({ schemaVersion: input.schemaVersion, installed: input.installed, active: input.active })
+      ? JSON.stringify({
+          schemaVersion: input.schemaVersion,
+          installed: input.installed,
+          active: input.active,
+          activateAfterDownload: input.activateAfterDownload,
+        })
       : "";
     if (!stateExists || needsWrite || previousKey !== JSON.stringify(this.state)) {
       await this.writeStateLocked(this.state);
@@ -321,8 +330,16 @@ export class LanguagePackManager {
       changed = true;
     }
     if (Object.keys(rawInstalled).length !== Object.keys(installed).length) changed = true;
+    const rawActivateAfterDownload = input?.activateAfterDownload;
+    const activateAfterDownload = rawActivateAfterDownload === false ? false : DEFAULT_ACTIVATE_AFTER_DOWNLOAD;
+    if (
+      typeof rawActivateAfterDownload !== "boolean" ||
+      rawActivateAfterDownload !== activateAfterDownload
+    ) {
+      changed = true;
+    }
     return {
-      state: { schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active },
+      state: { schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active, activateAfterDownload },
       changed,
     };
   }
@@ -347,7 +364,12 @@ export class LanguagePackManager {
     const installedCodes = new Set([...this.catalog.filter((entry) => entry.bundled).map((entry) => entry.code), ...Object.keys(installed)]);
     let active = this.state.active.filter((code) => installedCodes.has(code));
     if (active.length === 0) active = catalogDefaultActive(this.catalog);
-    this.state = { schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active };
+    this.state = {
+      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+      installed,
+      active,
+      activateAfterDownload: this.state.activateAfterDownload,
+    };
     await this.writeStateLocked(this.state);
     return true;
   }
@@ -357,10 +379,12 @@ export class LanguagePackManager {
       this.cacheDir,
       `state.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
     );
+    const activateAfterDownload = state.activateAfterDownload === false ? false : DEFAULT_ACTIVATE_AFTER_DOWNLOAD;
     const text = JSON.stringify({
       schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
       installed: state.installed,
       active: state.active,
+      activateAfterDownload,
     }, null, 2) + "\n";
     let handle;
     try {
@@ -370,7 +394,7 @@ export class LanguagePackManager {
       await handle.close();
       handle = null;
       await rename(tmpFile, this.stateFile);
-      this.state = this.cloneState(state);
+      this.state = this.cloneState({ ...state, activateAfterDownload });
     } catch (error) {
       if (handle) await handle.close().catch(() => {});
       await rm(tmpFile, { force: true }).catch(() => {});
@@ -661,7 +685,18 @@ export class LanguagePackManager {
         installedAt: this.now(),
       },
     };
-    await this.writeStateLocked({ schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active: this.state.active });
+    const activateAfterDownload = this.state.activateAfterDownload !== false;
+    let active = [...this.state.active];
+    if (activateAfterDownload) {
+      const requested = new Set([...active, entry.code]);
+      active = this.catalog.filter((candidate) => requested.has(candidate.code)).map((candidate) => candidate.code);
+    }
+    await this.writeStateLocked({
+      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+      installed,
+      active,
+      activateAfterDownload,
+    });
     // Best-effort garbage collection of older versions of the same language.
     const langDir = path.join(this.packsDir, entry.code);
     try {
@@ -728,7 +763,12 @@ export class LanguagePackManager {
       delete installed[code];
       let active = this.state.active.filter((candidate) => candidate !== code);
       if (active.length === 0) active = catalogDefaultActive(this.catalog);
-      await this.writeStateLocked({ schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active });
+      await this.writeStateLocked({
+        schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+        installed,
+        active,
+        activateAfterDownload: this.state.activateAfterDownload,
+      });
       this.verifiedFiles.delete(this.packFile(entry));
       await rm(path.join(this.packsDir, code), { recursive: true, force: true }).catch(() => {});
       return this.buildStatusLocked();
@@ -765,7 +805,32 @@ export class LanguagePackManager {
         schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
         installed: this.state.installed,
         active,
+        activateAfterDownload: this.state.activateAfterDownload,
       });
+      return this.buildStatusLocked();
+    });
+  }
+
+  /**
+   * Persist whether a future successful download adds its language to the
+   * active OCR set. This changes only download completion behavior; it never
+   * activates or deactivates languages that are already installed.
+   */
+  async setActivateAfterDownload(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguagePackError("INVALID_SETTING", "The automatic activation setting must be true or false.");
+    }
+    return this.withLock(async () => {
+      await this.ensureLoadedLocked();
+      await this.reconcileInstalledLocked();
+      if (this.state.activateAfterDownload !== enabled) {
+        await this.writeStateLocked({
+          schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+          installed: this.state.installed,
+          active: this.state.active,
+          activateAfterDownload: enabled,
+        });
+      }
       return this.buildStatusLocked();
     });
   }
@@ -776,7 +841,12 @@ export class LanguagePackManager {
     delete installed[code];
     let active = this.state.active.filter((candidate) => candidate !== code);
     if (active.length === 0) active = catalogDefaultActive(this.catalog);
-    await this.writeStateLocked({ schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION, installed, active });
+    await this.writeStateLocked({
+      schemaVersion: LANGUAGE_STATE_SCHEMA_VERSION,
+      installed,
+      active,
+      activateAfterDownload: this.state.activateAfterDownload,
+    });
   }
 
   /** Read an installed non-bundled model only after re-verifying catalog bytes. */

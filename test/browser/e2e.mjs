@@ -72,13 +72,15 @@ page.on("console", (message) => {
 const baseUrl = `${harness.origin}/harness.html`;
 async function gotoHarness(target, url) {
   let registered = false;
-  for (let attempt = 0; attempt < 6 && !registered; attempt += 1) {
+  for (let attempt = 0; attempt < 10 && !registered; attempt += 1) {
     // Edge's network service occasionally resets the very first local script
     // response after a cold launch; navigating again recovers the same URL.
     const separator = url.includes("?") ? "&" : "?";
     const candidate = attempt === 0 ? url : `${url}${separator}harnessLoadAttempt=${attempt}`;
     await target.goto(candidate, { waitUntil: "load" }).catch(() => {});
-    registered = await target.evaluate(() => Boolean(window.__itsRegistration)).catch(() => false);
+    registered = await target.evaluate(() =>
+      Boolean(window.__itsRegistration && window.React && window.ReactDOM && window.__harness),
+    ).catch(() => false);
     if (!registered) await target.waitForTimeout(150);
   }
   assert.equal(registered, true, "plugin bundle loaded in harness");

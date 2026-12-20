@@ -6,6 +6,7 @@
  * model download only when download(code) posts an explicit user action.
  */
 import {
+  DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   DEFAULT_ACTIVE_LANGUAGES,
   LANGUAGE_API_ROUTE,
   LANGUAGE_CATALOG,
@@ -50,6 +51,7 @@ export function defaultLanguageSnapshot(catalog = LANGUAGE_CATALOG) {
     loadError: null,
     catalog: entries,
     active,
+    activateAfterDownload: DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
     languageSet: computeLanguageSet(catalog, active),
     jobs: {},
     revision: 0,
@@ -131,6 +133,7 @@ export function normalizeLanguageStatus(raw, catalog = LANGUAGE_CATALOG) {
     schemaVersion: 1,
     catalog: entries,
     active,
+    activateAfterDownload: raw.activateAfterDownload !== false,
     languageSet: computeLanguageSet(builtIn, active),
     jobs,
   };
@@ -152,6 +155,7 @@ function snapshotSignature(snapshot) {
     loadError: snapshot.loadError,
     catalog: snapshot.catalog.map((entry) => [entry.code, entry.installed, entry.state]),
     active: snapshot.active,
+    activateAfterDownload: snapshot.activateAfterDownload,
     jobs: Object.values(snapshot.jobs)
       .map((job) => [job.code, job.phase, job.receivedBytes, job.totalBytes, job.percent, job.error?.code ?? ""]),
   });
@@ -343,6 +347,13 @@ export class LanguageSettingsStore {
 
   async setActive(languages) {
     return this.postAction("active", { languages });
+  }
+
+  async setActivateAfterDownload(enabled) {
+    if (typeof enabled !== "boolean") {
+      throw new LanguageSettingsError("INVALID_SETTING", "The automatic activation setting must be true or false.");
+    }
+    return this.postAction("preferences", { activateAfterDownload: enabled });
   }
 
   dispose() {

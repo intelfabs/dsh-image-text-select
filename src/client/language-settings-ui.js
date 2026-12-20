@@ -24,6 +24,7 @@ const ERROR_KEYS = {
   DOWNLOAD_IN_PROGRESS: "errBusy",
   INVALID_LANGUAGE_SET: "errInvalid",
   INVALID_REQUEST: "errInvalid",
+  INVALID_SETTING: "errInvalid",
 };
 
 function errorText(error, t) {
@@ -149,6 +150,30 @@ export function LanguageSettingsPanel({ store, t: suppliedT }) {
             );
           })}
         </div>
+      </div>
+
+      <div className="dsh-its-lang-section">
+        <h3 className="dsh-its-lang-section-title">{t("downloadBehaviorTitle")}</h3>
+        <label className="dsh-its-lang-toggle" htmlFor="dsh-its-activate-after-download">
+          <input
+            id="dsh-its-activate-after-download"
+            className="dsh-its-lang-check"
+            type="checkbox"
+            checked={snapshot.activateAfterDownload}
+            disabled={pending.has("preference:activateAfterDownload")}
+            aria-describedby="dsh-its-activate-after-download-hint"
+            data-its-activate-after-download="true"
+            onChange={(event) =>
+              void runAction("preference:activateAfterDownload", () =>
+                store.setActivateAfterDownload(event.target.checked),
+              )
+            }
+          />
+          <span>{t("activateAfterDownload")}</span>
+        </label>
+        <p className="dsh-its-lang-hint dsh-its-lang-toggle-hint" id="dsh-its-activate-after-download-hint">
+          {t("activateAfterDownloadHint")}
+        </p>
       </div>
 
       <div className="dsh-its-lang-section">

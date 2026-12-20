@@ -5,7 +5,13 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pathToFileURL } from "node:url";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { transform } from "esbuild";
 import {
+  DEFAULT_ACTIVATE_AFTER_DOWNLOAD,
   DEFAULT_ACTIVE_LANGUAGES,
   LANGUAGE_CATALOG,
   LANGUAGE_CATALOG_VERSION,
@@ -24,12 +30,14 @@ import {
   assertSafeLanguageCacheDir,
   resolveLanguageCacheDir,
 } from "../../lib/language-pack-manager.js";
-import { languageModelResponse } from "../../lib/language-routes.js";
+import { createLanguageApiHandler, languageModelResponse } from "../../lib/language-routes.js";
 import { ASSET_FILES } from "../../lib/asset-manifest.js";
 import { buildCacheKey } from "../../src/client/cache.js";
 import { normalizeTesseractResult } from "../../src/client/normalize-result.js";
 import {
+  LanguageSettingsError,
   LanguageSettingsStore,
+  defaultLanguageSnapshot,
   normalizeLanguageStatus,
 } from "../../src/client/language-settings-store.js";
 import { OcrController, OcrError } from "../../src/client/ocr-controller.js";
@@ -52,6 +60,16 @@ function fakeCatalog(payload = fakePayload, overrides = {}) {
         bytes: payload.length,
         sha256: sha256(payload),
         ...overrides,
+      }
+    : entry);
+}
+
+function fakeCatalogFor(codes, payload = fakePayload) {
+  return LANGUAGE_CATALOG.map((entry) => codes.includes(entry.code)
+    ? {
+        ...entry,
+        bytes: payload.length,
+        sha256: sha256(payload),
       }
     : entry);
 }
@@ -94,6 +112,90 @@ function slowResponse(payload, observed) {
     status: 200,
     headers: { "content-type": "application/gzip", "content-length": String(payload.length) },
   });
+}
+
+function chunkedResponse(payload, { chunkSize = 256, delayMs = 15 } = {}) {
+  let offset = 0;
+  return new Response(new ReadableStream({
+    async pull(controller) {
+      await delay(delayMs);
+      if (offset >= payload.length) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(payload.length, offset + chunkSize);
+      controller.enqueue(new Uint8Array(payload.subarray(offset, end)));
+      offset = end;
+    },
+  }), {
+    status: 200,
+    headers: { "content-type": "application/gzip", "content-length": String(payload.length) },
+  });
+}
+
+function makeApiRequest({ method = "GET", url = "/_dsh-image-text-select/languages/preferences", body, headers = {} } = {}) {
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))];
+  const request = Readable.from(chunks);
+  request.method = method;
+  request.url = url;
+  request.headers = {
+    host: "127.0.0.1:1234",
+    origin: "http://127.0.0.1:1234",
+    "content-type": "application/json",
+    ...headers,
+  };
+  return request;
+}
+
+function makeApiResponse() {
+  return {
+    statusCode: 0,
+    headers: {},
+    headersSent: false,
+    writableEnded: false,
+    body: "",
+    writeHead(status, headers) {
+      this.statusCode = status;
+      this.headers = { ...headers };
+      this.headersSent = true;
+    },
+    end(body) {
+      if (body !== undefined) this.body += Buffer.isBuffer(body) ? body.toString("utf8") : String(body);
+      this.writableEnded = true;
+    },
+    json() {
+      return this.body === "" ? null : JSON.parse(this.body);
+    },
+  };
+}
+
+async function invokeApi(handler, options) {
+  const response = makeApiResponse();
+  await handler(makeApiRequest(options), response);
+  return { status: response.statusCode, body: response.json(), headers: response.headers };
+}
+
+function rawStatus({
+  installed = [],
+  active = [...DEFAULT_ACTIVE_LANGUAGES],
+  activateAfterDownload,
+  jobs = {},
+  catalog = fakeCatalogFor(["deu"]),
+} = {}) {
+  return {
+    schemaVersion: 1,
+    catalog: catalog.map((entry) => {
+      const isInstalled = entry.bundled || installed.includes(entry.code);
+      return {
+        code: entry.code,
+        installed: isInstalled,
+        state: entry.bundled ? "bundled" : isInstalled ? "installed" : "not-installed",
+      };
+    }),
+    active,
+    ...(activateAfterDownload === undefined ? {} : { activateAfterDownload }),
+    jobs,
+  };
 }
 
 async function waitForJob(manager, code, { error = false, timeout = 5000 } = {}) {
@@ -318,12 +420,14 @@ test("checksum, truncation, oversize, HTTP, and network failures discard partial
     const failed = await waitForJob(manager, "deu", { error: true });
     assert.equal(failed.job.error.code, scenario.code, scenario.name);
     assert.equal(failed.status.catalog.find((item) => item.code === "deu").installed, false, scenario.name);
+    assert.deepEqual(failed.status.active, [...DEFAULT_ACTIVE_LANGUAGES], scenario.name);
     assert.equal(existsSync(path.join(cacheDir, "packs", "deu", entry.sha256)), false, scenario.name);
     assert.deepEqual(await readdir(path.join(cacheDir, "tmp")), [], scenario.name);
     mode = "success";
     await manager.startDownload("deu");
     const retried = await waitForJob(manager, "deu");
     assert.equal(retried.status.catalog.find((item) => item.code === "deu").installed, true, scenario.name);
+    assert.deepEqual(retried.status.active, ["eng", "chi_sim", "deu"], scenario.name);
     assert.deepEqual(await readFile(manager.packFile(entry)), fakePayload, scenario.name);
   }
 });
@@ -356,10 +460,12 @@ test("cancel aborts the active upstream transfer and removes its temporary downl
   assert.equal(cancelledResponse.aborted, true);
   assert.equal(cancelled.jobs.deu, undefined);
   assert.equal(cancelled.catalog.find((item) => item.code === "deu").installed, false);
+  assert.deepEqual(cancelled.active, [...DEFAULT_ACTIVE_LANGUAGES]);
   assert.deepEqual(await readdir(path.join(cacheDir, "tmp")), []);
   assert.equal(existsSync(path.join(cacheDir, "packs", "deu")), false);
   succeed = true;
-  await installDeu(manager);
+  const retried = await installDeu(manager);
+  assert.deepEqual(retried.active, ["eng", "chi_sim", "deu"]);
 });
 
 test("remove, activation validation, fallback, missing files, and corrupt state are handled safely", async (t) => {
@@ -696,4 +802,379 @@ test("management UI dictionaries exist for every supported locale and keep copy 
   }
   assert.equal(typeof languageSetFromCodes, "function");
   assert.match(LANGUAGE_CATALOG.find((entry) => entry.code === "deu").displayName, /German/);
+  assert.equal(
+    LANGUAGE_UI_DICTIONARIES.en.activateAfterDownload,
+    "Activate language packs after download.",
+  );
+  assert.match(LANGUAGE_UI_DICTIONARIES.en.activateAfterDownloadHint, /active OCR languages automatically/i);
+  assert.match(LANGUAGE_UI_DICTIONARIES.zh.activateAfterDownload, /下载后自动启用语言包/);
+  assert.match(LANGUAGE_UI_DICTIONARIES.zh.activateAfterDownloadHint, /仅下载并安装/);
+});
+
+test("activation preference defaults on for fresh and legacy state and persists only explicit false", async (t) => {
+  assert.equal(DEFAULT_ACTIVATE_AFTER_DOWNLOAD, true);
+  const cacheDir = await tempDir(t);
+  const catalog = fakeCatalog();
+  let manager = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => responseFor(fakePayload),
+  });
+  let status = await manager.getStatus();
+  assert.equal(status.activateAfterDownload, true);
+  let persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, true);
+  assert.equal(defaultLanguageSnapshot(catalog).activateAfterDownload, true);
+
+  status = await manager.setActivateAfterDownload(false);
+  assert.equal(status.activateAfterDownload, false);
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+  persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, false);
+
+  await installDeu(manager);
+  assert.deepEqual((await manager.getStatus()).active, [...DEFAULT_ACTIVE_LANGUAGES], "disabled install stays inactive");
+  await manager.dispose();
+
+  const restarted = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => {
+      throw new Error("status must not use the network");
+    },
+  });
+  t.after(() => restarted.dispose());
+  status = await restarted.getStatus();
+  assert.equal(status.activateAfterDownload, false);
+  assert.equal(status.catalog.find((item) => item.code === "deu").installed, true);
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+
+  const store = new LanguageSettingsStore({
+    api: { getStatus: async () => status, post: async () => status },
+    catalog,
+    pollIntervalMs: 20,
+  });
+  await store.ensureLoaded();
+  assert.equal(store.getSnapshot().activateAfterDownload, false);
+  store.dispose();
+
+  // Simulate a v0.4.1 installation: installed, inactive German plus no saved preference.
+  persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  delete persisted.activateAfterDownload;
+  await writeFile(path.join(cacheDir, "state.json"), JSON.stringify(persisted, null, 2) + "\n");
+  const legacy = new LanguagePackManager({ cacheDir, catalog });
+  t.after(() => legacy.dispose());
+  status = await legacy.getStatus();
+  assert.equal(status.activateAfterDownload, true, "missing legacy preference migrates to enabled");
+  assert.equal(status.catalog.find((item) => item.code === "deu").installed, true);
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES], "legacy installed-but-inactive German is not activated");
+  persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, true, "migrated default is written atomically to disk");
+
+  await writeFile(path.join(cacheDir, "state.json"), JSON.stringify({ ...persisted, activateAfterDownload: "false" }, null, 2));
+  const malformedPreference = new LanguagePackManager({ cacheDir, catalog });
+  t.after(() => malformedPreference.dispose());
+  status = await malformedPreference.getStatus();
+  assert.equal(status.activateAfterDownload, true, "only an explicit boolean false opts out");
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+});
+
+test("enabled successful downloads activate newly installed packs in canonical catalog order", async (t) => {
+  const cacheDir = await tempDir(t);
+  const catalog = fakeCatalogFor(["deu", "fra"]);
+  const manager = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => responseFor(fakePayload),
+  });
+  t.after(() => manager.dispose());
+  let status = await installDeu(manager);
+  assert.equal(status.activateAfterDownload, true);
+  assert.deepEqual(status.active, ["eng", "chi_sim", "deu"]);
+  assert.equal(status.languageSet.languageString, "eng+chi_sim+deu");
+  assert.deepEqual(
+    status.catalog.filter((entry) => status.active.includes(entry.code)).map((entry) => entry.code),
+    ["eng", "chi_sim", "deu"],
+  );
+
+  await manager.setActive(["chi_sim"]);
+  await manager.startDownload("fra");
+  status = (await waitForJob(manager, "fra")).status;
+  assert.equal(status.catalog.find((entry) => entry.code === "fra").installed, true);
+  assert.deepEqual(status.active, ["chi_sim", "fra"], "existing active set is preserved and inactive installed German stays inactive");
+  const persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, true);
+  assert.deepEqual(persisted.active, ["chi_sim", "fra"]);
+  assert.deepEqual(Object.keys(persisted.installed).sort(), ["deu", "fra"]);
+});
+
+test("disabled downloads install without activating and toggling never changes installed languages", async (t) => {
+  const cacheDir = await tempDir(t);
+  const catalog = fakeCatalogFor(["deu", "fra"]);
+  const manager = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => responseFor(fakePayload),
+  });
+  t.after(() => manager.dispose());
+  await manager.setActivateAfterDownload(false);
+  let status = await installDeu(manager);
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+  assert.equal(status.activateAfterDownload, false);
+  assert.equal(status.languageSet.languageString, "eng+chi_sim");
+
+  status = await manager.setActivateAfterDownload(true);
+  assert.deepEqual(status.active, [...DEFAULT_ACTIVE_LANGUAGES], "enabling does not retroactively activate installed German");
+  assert.equal(status.catalog.find((entry) => entry.code === "deu").installed, true);
+
+  await manager.setActive(["eng", "deu"]);
+  status = await manager.setActivateAfterDownload(false);
+  assert.deepEqual(status.active, ["eng", "deu"], "disabling does not deactivate existing active German");
+  await manager.startDownload("fra");
+  status = (await waitForJob(manager, "fra")).status;
+  assert.equal(status.catalog.find((entry) => entry.code === "fra").installed, true);
+  assert.deepEqual(status.active, ["eng", "deu"], "disabled future download is installed only");
+  const persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, false);
+  assert.deepEqual(persisted.active, ["eng", "deu"]);
+});
+
+test("in-flight downloads honor the host setting persisted at commit time", async (t) => {
+  for (const scenario of [
+    { name: "turned off during transfer", initial: true, during: false, activates: false },
+    { name: "turned on during transfer", initial: false, during: true, activates: true },
+  ]) {
+    const payload = Buffer.alloc(4096, scenario.activates ? 0x61 : 0x62);
+    const cacheDir = await tempDir(t);
+    const catalog = fakeCatalogFor(["deu"], payload);
+    const manager = new LanguagePackManager({
+      cacheDir,
+      catalog,
+      fetchImpl: async () => chunkedResponse(payload),
+    });
+    t.after(() => manager.dispose());
+    if (!scenario.initial) await manager.setActivateAfterDownload(false);
+    await manager.startDownload("deu");
+    const deadline = Date.now() + 3000;
+    let during;
+    do {
+      during = await manager.getStatus();
+      if (during.jobs.deu?.receivedBytes > 0) break;
+      await delay(5);
+    } while (Date.now() < deadline);
+    assert.ok(during.jobs.deu?.receivedBytes > 0, `${scenario.name}: transfer started before preference change`);
+    assert.equal(during.activateAfterDownload, scenario.initial);
+    const toggled = await manager.setActivateAfterDownload(scenario.during);
+    assert.equal(toggled.activateAfterDownload, scenario.during);
+    const finished = (await waitForJob(manager, "deu")).status;
+    assert.equal(finished.catalog.find((entry) => entry.code === "deu").installed, true, scenario.name);
+    assert.equal(finished.activateAfterDownload, scenario.during, scenario.name);
+    assert.deepEqual(
+      finished.active,
+      scenario.activates ? ["eng", "chi_sim", "deu"] : [...DEFAULT_ACTIVE_LANGUAGES],
+      scenario.name,
+    );
+    const persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+    assert.equal(persisted.activateAfterDownload, scenario.during, scenario.name);
+    assert.deepEqual(persisted.active, finished.active, scenario.name);
+  }
+});
+
+test("already-installed idempotent download requests do not reactivate an inactive language", async (t) => {
+  const cacheDir = await tempDir(t);
+  const catalog = fakeCatalog();
+  let calls = 0;
+  const manager = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => {
+      calls += 1;
+      return responseFor(fakePayload);
+    },
+  });
+  t.after(() => manager.dispose());
+  let status = await installDeu(manager);
+  assert.deepEqual(status.active, ["eng", "chi_sim", "deu"]);
+  await manager.setActive(["eng"]);
+  const idempotent = await manager.startDownload("deu");
+  assert.equal(idempotent.statusCode, 200);
+  assert.equal(calls, 1, "already-installed status is returned without another download");
+  assert.deepEqual(idempotent.status.active, ["eng"], "installed-but-inactive German remains inactive");
+  assert.equal(idempotent.status.activateAfterDownload, true);
+});
+
+test("preferences API validates booleans, persists changes, and never retroactively activates packs", async (t) => {
+  const cacheDir = await tempDir(t);
+  const catalog = fakeCatalog();
+  const manager = new LanguagePackManager({
+    cacheDir,
+    catalog,
+    fetchImpl: async () => responseFor(fakePayload),
+  });
+  t.after(() => manager.dispose());
+  await manager.setActivateAfterDownload(false);
+  await installDeu(manager);
+  const handler = createLanguageApiHandler(manager);
+
+  let result = await invokeApi(handler, { method: "GET", url: "/_dsh-image-text-select/languages/status" });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.activateAfterDownload, false);
+  assert.equal(result.body.catalog.find((entry) => entry.code === "deu").installed, true);
+  assert.deepEqual(result.body.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+
+  for (const invalid of [undefined, null, "false", 0, 1, {}]) {
+    result = await invokeApi(handler, {
+      method: "POST",
+      body: { activateAfterDownload: invalid },
+    });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error.code, "INVALID_SETTING");
+  }
+  assert.equal((await manager.getStatus()).activateAfterDownload, false, "rejected values do not mutate state");
+
+  result = await invokeApi(handler, { method: "POST", body: { activateAfterDownload: true } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.activateAfterDownload, true);
+  assert.deepEqual(result.body.active, [...DEFAULT_ACTIVE_LANGUAGES], "enabling preference does not activate installed German");
+  let persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, true);
+  assert.deepEqual(persisted.active, [...DEFAULT_ACTIVE_LANGUAGES]);
+
+  result = await invokeApi(handler, {
+    method: "POST",
+    body: { activateAfterDownload: false },
+    headers: { origin: "http://evil.example" },
+  });
+  assert.equal(result.status, 403);
+  assert.equal(result.body.error.code, "ORIGIN_MISMATCH");
+  assert.equal((await invokeApi(handler, { method: "GET" })).status, 405);
+
+  result = await invokeApi(handler, { method: "POST", body: { activateAfterDownload: false } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.activateAfterDownload, false);
+  persisted = JSON.parse(await readFile(path.join(cacheDir, "state.json"), "utf8"));
+  assert.equal(persisted.activateAfterDownload, false);
+});
+
+test("settings store exposes the preference, posts changes, notifies activation, and surfaces failures", async () => {
+  assert.equal(normalizeLanguageStatus(rawStatus()).activateAfterDownload, true);
+  assert.equal(normalizeLanguageStatus(rawStatus({ activateAfterDownload: true })).activateAfterDownload, true);
+  assert.equal(normalizeLanguageStatus(rawStatus({ activateAfterDownload: false })).activateAfterDownload, false);
+  assert.equal(normalizeLanguageStatus(rawStatus({ activateAfterDownload: "false" })).activateAfterDownload, true);
+  const fallback = defaultLanguageSnapshot(fakeCatalog());
+  assert.equal(fallback.activateAfterDownload, true);
+  assert.equal(fallback.loaded, false);
+
+  let server = rawStatus();
+  let failPreferences = false;
+  const posts = [];
+  const api = {
+    async getStatus() {
+      return server;
+    },
+    async post(action, body) {
+      posts.push({ action, body });
+      if (action === "preferences") {
+        if (failPreferences) throw new LanguageSettingsError("HOST_UNREACHABLE", "Language service unavailable.");
+        server = { ...server, activateAfterDownload: body.activateAfterDownload };
+      } else if (action === "download") {
+        server = rawStatus({
+          installed: ["deu"],
+          active: ["eng", "chi_sim", "deu"],
+          activateAfterDownload: server.activateAfterDownload,
+        });
+      }
+      return server;
+    },
+  };
+  const store = new LanguageSettingsStore({ api, catalog: fakeCatalogFor(["deu"]), pollIntervalMs: 20 });
+  const snapshots = [];
+  const unsubscribe = store.subscribe((snapshot) => {
+    snapshots.push({ active: [...snapshot.active], activateAfterDownload: snapshot.activateAfterDownload });
+  });
+  try {
+    await store.ensureLoaded();
+    assert.equal(store.getSnapshot().activateAfterDownload, true);
+
+    await store.setActivateAfterDownload(false);
+    assert.equal(store.getSnapshot().activateAfterDownload, false);
+    assert.deepEqual(posts.at(-1), { action: "preferences", body: { activateAfterDownload: false } });
+    assert.deepEqual(store.getSnapshot().active, [...DEFAULT_ACTIVE_LANGUAGES]);
+
+    failPreferences = true;
+    const postCount = posts.length;
+    await assert.rejects(() => store.setActivateAfterDownload(true), { code: "HOST_UNREACHABLE" });
+    assert.equal(posts.length, postCount + 1);
+    assert.equal(store.getSnapshot().activateAfterDownload, false, "failed save leaves the last host value unchanged");
+
+    await assert.rejects(() => store.setActivateAfterDownload("false"), { code: "INVALID_SETTING" });
+    assert.equal(posts.length, postCount + 1, "invalid local input is not posted");
+    failPreferences = false;
+
+    await store.download("deu");
+    assert.deepEqual(store.getSnapshot().active, ["eng", "chi_sim", "deu"]);
+    assert.equal(store.getSnapshot().languageSet.languageString, "eng+chi_sim+deu");
+    assert.ok(snapshots.some((item) => item.active.join("+") === "eng+chi_sim+deu"));
+    assert.ok(snapshots.some((item) => item.activateAfterDownload === false));
+    assert.notEqual(
+      buildCacheKey({
+        hash: "same-image",
+        languages: store.getSnapshot().languageSet.codes,
+        models: store.getSnapshot().languageSet.models,
+        modelFingerprint: store.getSnapshot().languageSet.fingerprint,
+      }),
+      buildCacheKey({
+        hash: "same-image",
+        languages: DEFAULT_ACTIVE_LANGUAGES,
+      }),
+    );
+  } finally {
+    unsubscribe();
+    store.dispose();
+  }
+});
+
+test("management UI renders the automatic activation checkbox checked by default, off when disabled, and in both locales", async () => {
+  // The source component is JSX; transform it for this non-bundled Node test while keeping the same React instance.
+  const uiSource = await readFile(new URL("../../src/client/language-settings-ui.js", import.meta.url), "utf8");
+  const transformed = await transform(uiSource, { loader: "jsx", format: "esm", jsx: "transform" });
+  const asModuleUrl = (relative) => pathToFileURL(path.resolve(new URL(relative, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"))).href;
+  const moduleCode = transformed.code
+    .replaceAll('from "react"', `from "${pathToFileURL(path.resolve("node_modules/react/index.js")).href}"`)
+    .replaceAll('from "./management-styles.js"', `from "${asModuleUrl("../../src/client/management-styles.js")}"`)
+    .replaceAll('from "./language-ui-copy.js"', `from "${asModuleUrl("../../src/client/language-ui-copy.js")}"`);
+  const { LanguageSettingsPanel } = await import(`data:text/javascript;base64,${Buffer.from(moduleCode).toString("base64")}`);
+  const snapshot = { ...defaultLanguageSnapshot(fakeCatalog()), loaded: true, loading: false };
+  const storeFor = (value) => ({
+    subscribe: () => () => {},
+    getSnapshot: () => value,
+    ensureLoaded: async () => value,
+  });
+  const translate = (dictionary) => (key) => dictionary[key] ?? key;
+  const inputTag = (html) => /<input[^>]*data-its-activate-after-download="true"[^>]*>/.exec(html)?.[0] ?? "";
+
+  const defaultHtml = renderToStaticMarkup(React.createElement(LanguageSettingsPanel, {
+    store: storeFor(snapshot),
+    t: translate(LANGUAGE_UI_DICTIONARIES.en),
+  }));
+  assert.ok(inputTag(defaultHtml).includes('type="checkbox"'));
+  assert.ok(inputTag(defaultHtml).includes('checked=""'), "fresh/default snapshot renders checked");
+  assert.ok(defaultHtml.includes("Activate language packs after download."));
+  assert.ok(defaultHtml.includes("Newly downloaded languages are added to the active OCR languages automatically."));
+  assert.doesNotMatch(defaultHtml, /data-its-overlay|data-document-zoom-frame/, "only the plugin management section is rendered");
+
+  const disabledHtml = renderToStaticMarkup(React.createElement(LanguageSettingsPanel, {
+    store: storeFor({ ...snapshot, activateAfterDownload: false }),
+    t: translate(LANGUAGE_UI_DICTIONARIES.en),
+  }));
+  assert.ok(inputTag(disabledHtml).length > 0);
+  assert.equal(inputTag(disabledHtml).includes("checked"), false, "explicitly disabled snapshot renders unchecked");
+
+  const chineseHtml = renderToStaticMarkup(React.createElement(LanguageSettingsPanel, {
+    store: storeFor({ ...snapshot, activateAfterDownload: false }),
+    t: translate(LANGUAGE_UI_DICTIONARIES.zh),
+  }));
+  assert.ok(chineseHtml.includes("下载后自动启用语言包。"));
+  assert.ok(chineseHtml.includes("取消勾选后仅下载并安装。"));
+  assert.equal(inputTag(chineseHtml).includes("checked"), false);
 });

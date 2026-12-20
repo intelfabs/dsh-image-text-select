@@ -1,8 +1,8 @@
-# Image Text Select · `dsh-image-text-select` v0.4.1
+# Image Text Select · `dsh-image-text-select` v0.4.2
 
-**The stock DSH image viewer, with automatic selectable OCR and opt-in downloadable language packs.**
+**The stock DSH image viewer, with automatic selectable OCR and downloadable language packs that activate automatically by default.**
 
-Version `0.4.1` targets **DSH Desktop 0.3.0-rc.4** and declares `engines.dsh: ">=0.2.3"`. It is an external, reversible plugin: no DSH core file or `app.asar` is touched.
+Version `0.4.2` targets **DSH Desktop 0.3.0-rc.4** and declares `engines.dsh: ">=0.2.3"`. It is an external, reversible plugin: no DSH core file or `app.asar` is touched.
 
 All three host HTTP routes already register with `auth: "required"`. DSH 0.2.3 and newer enforce that host-level route admission; older hosts are rejected during compatibility checks because they ignored this field.
 
@@ -22,11 +22,19 @@ Open dshmarket in DSH, search for `dsh-image-text-select` (or `intelfabs/dsh-ima
 dsh plugin --profile desktop add dsh-image-text-select
 ```
 
-Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then restart DSH so the host half activates. pnpm may hold a newly published npm version for up to 24 hours. To try a release that is still inside that window, name its version explicitly: `dsh plugin --profile desktop add dsh-image-text-select@0.4.1`.
+Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then restart DSH so the host half activates. pnpm may hold a newly published npm version for up to 24 hours. To try a release that is still inside that window, name its version explicitly: `dsh plugin --profile desktop add dsh-image-text-select@0.4.2`.
 
-## What v0.4.0 adds
+## What v0.4.2 adds
 
-- **Opt-in Tesseract language packs:** English and Simplified Chinese remain bundled and work offline out of the box. German, French, Spanish, Italian, Portuguese, Japanese, Korean, Russian, Dutch, and Vietnamese can be downloaded individually from a pinned catalog.
+- **Activate newly downloaded packs automatically, by default.** A verified successful download atomically installs the pinned model and adds its language to the active OCR set alongside existing active languages. Existing choices are preserved, canonical catalog order is kept, and duplicates are avoided.
+- **Opt-out Settings checkbox.** **Settings → OCR Languages** adds **Activate language packs after download.**, checked for fresh installations and for legacy saved state that has no such preference. Only an explicit saved `false` disables it. English and Simplified Chinese copy plus a short hint explain that unchecking means download/install only.
+- **Host-authoritative, commit-time behavior.** The plugin-owned host persists `activateAfterDownload` and reads the value at download commit, so changing the checkbox while a transfer is in flight controls that completion. Toggling never activates or deactivates already installed languages. Existing installed-but-inactive packs are not activated retroactively by an upgrade, enabling the checkbox, or an idempotent repeated Download request.
+- **Existing runtime handles the transition.** The client store publishes the new active set after download, and the existing `OcrController`/enhancer path discards or recreates the worker as appropriate and reruns visible displayed images under the new set. Cache entries stay isolated by language codes and pinned model fingerprints; no app or renderer restart is needed after activation.
+- **Failure and safety behavior preserved.** Cancelled, failed, timed-out, checksum-rejected, rejected-content, and partial downloads never activate anything; a successful manual **Retry** counts as a successful download. v0.4.1's `engines.dsh: ">=0.2.3"` declaration and `auth: "required"` on all three host routes remain in place.
+
+## Language-pack capabilities from v0.4.0
+
+- **Downloadable Tesseract language packs:** English and Simplified Chinese remain bundled and work offline out of the box. German, French, Spanish, Italian, Portuguese, Japanese, Korean, Russian, Dutch, and Vietnamese can be downloaded individually from a pinned catalog after an explicit click.
 - **Real management UI:** each language shows bundled / installed / not-installed state, expected size, pinned model version/source/license, Download, determinate progress, Cancel, Retry, Remove, and an active-language checkbox. One or more installed languages can be active simultaneously; at least one must stay active.
 - **Secure host downloader:** HTTPS only, pinned catalog URL, fixed byte-size cap and exact expected size, SHA-256 verification, temporary directory, atomic rename into a content-addressed cache path. Failed checksum/size/content checks discard the partial file.
 - **Durable offline packs:** installed models and settings live under `$DSH_HOME/cache/dsh-image-text-select/language-packs/` (default `~/.dsh/...`), outside the plugin package, `node_modules`, and `app.asar`. They survive plugin and app updates, restarts, and browser reloads. No upstream request occurs until the user clicks Download.
@@ -62,10 +70,11 @@ Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then
 
 1. Open **Settings → OCR Languages**. This section is owned by the plugin, works in Settings, and is not part of the stock viewer. (On DSH versions that surface a bundle's `settings.section` on its Plugins-page detail, the same section is reused there.)
 2. The **Active OCR languages** list contains every bundled or installed language. Check the languages that should be loaded into OCR. Unchecking is allowed only while at least one language remains active.
-3. In **Language packs**, choose **Download** next to a language. The host downloads only that pinned model over HTTPS. Progress is shown in the row; **Cancel** aborts the transfer and deletes the partial file. **Retry** is offered after a network, size, content-type, or checksum failure.
-4. After verification completes, the language becomes **Installed** (or **Bundled offline** for English and Chinese) and can be activated. Downloading does not silently activate a pack.
-5. **Remove** deletes an installed non-bundled pack and its model route. If it was active, the active set falls back to the remaining active bundled languages (or the English + Simplified Chinese defaults when none remain).
-6. Once installed, a pack is served from the local DSH host and works with no internet connection. Only model data is downloaded; image pixels and recognized text never leave the device.
+3. Under **After download**, leave **Activate language packs after download.** checked (the default) to auto-activate new packs, or uncheck it to download and install only. The hint states: "Newly downloaded languages are added to the active OCR languages automatically. Uncheck to download and install only." This preference only affects future download completions; it never changes the active status of languages already installed.
+4. In **Language packs**, choose **Download** next to a language. The host downloads only that pinned model over HTTPS. Progress is shown in the row; **Cancel** aborts the transfer and deletes the partial file. **Retry** is offered after a network, size, content-type, or checksum failure, and a successful Retry behaves like any successful download.
+5. After verification completes, the language becomes **Installed** (or **Bundled offline** for English and Chinese). With automatic activation on, it is also added to **Active OCR languages** at the same commit, keeping every previously active language and using canonical catalog order. The worker is swapped as needed and visible OCR reruns with the new set. With the option off, the pack is installed but stays inactive until manually checked later.
+6. **Remove** deletes an installed non-bundled pack and its model route. If it was active, the active set falls back to the remaining active bundled languages (or the English + Simplified Chinese defaults when none remain).
+7. Once installed, a pack is served from the local DSH host and works with no internet connection. Only model data is downloaded after the explicit Download click; image pixels and recognized text never leave the device. There is no automatic downloading or language detection.
 
 ### Supported catalog
 
@@ -117,14 +126,14 @@ The plugin does not intercept typing in inputs or editable elements and ignores 
 - **Stock geometry as source of truth:** normal view overlay transform uses `rect.width/naturalWidth`, `rect.height/naturalHeight` from the stock `<img>`, so stock fit-width, pane resizes, fixed zoom, Ctrl+wheel, and scrolling need no duplicated fit math. Rotation is opt-in only, with a small inline layout-box swap on quarter turns and the equivalent affine transform on the overlay; four `R` presses remove the inline properties and restore stock CSS exactly.
 - **Copy normalization** (`src/client/copy.js`): unchanged pure normalizers; a capture-phase `copy` listener applies them only when native selection endpoints/common ancestor are inside an OCR overlay.
 - **OCR core:** `src/client/ocr-controller.js` loads only the current active language string (for example `eng+deu`) from the authenticated model route. `setLanguageSet` compares language codes and full model fingerprints; identical sets reuse the warm worker, while a real change discards the worker so the next recognition lazily creates one for the new set. Cache hits do not create a controller or launch recognition. In-flight work is epoch-guarded; hidden/removed images and language changes cancel stale jobs.
-- **Language store/UI** (`src/client/language-settings-store.js`, `language-settings-ui.js`, `language-ui-copy.js`, `management-styles.js`): a same-origin store reads host status, polls only while a download is active, and exposes install/activate/remove actions to React. Copy is provided in English and Simplified Chinese. All styles target `.dsh-its-lang-*` plugin nodes only.
+- **Language store/UI** (`src/client/language-settings-store.js`, `language-settings-ui.js`, `language-ui-copy.js`, `management-styles.js`): a same-origin store reads host status (including `activateAfterDownload`), polls only while a download is active, and exposes install/activate/remove/preference actions to React. The checkbox is rendered only inside the plugin-owned OCR Languages section. Copy is provided in English and Simplified Chinese. All styles target `.dsh-its-lang-*` plugin nodes only.
 - **Host/assets** (`src/host/index.js`, `catalog.js`, `language-pack-manager.js`, `language-routes.js`, `scripts/build.mjs`): the existing authenticated immutable asset route `/_dsh-image-text-select/assets/` still serves the exact six compiled runtime files (GET/HEAD, ETag/304, `nosniff`, no-referrer, same-origin). Additional authenticated registrations provide the language management API and catalog-validated model route; a plugin effect releases active downloads on unload.
 
 ### Language-pack storage and host routes
 
-- **Management API** (`/_dsh-image-text-select/languages/`): GET `status`; POST `download`, `cancel`, `remove` with `{code}`; POST `active` with `{languages:[...]}`. It accepts JSON only, checks same-origin for changes, bounds body size to 16 KiB, and derives every error and state transition from catalog codes. No request field accepts a URL or filesystem path.
+- **Management API** (`/_dsh-image-text-select/languages/`): GET `status`; POST `download`, `cancel`, `remove` with `{code}`; POST `active` with `{languages:[...]}`; POST `preferences` with `{activateAfterDownload: boolean}`. Non-boolean preference values are rejected with `INVALID_SETTING`. It accepts JSON only, checks same-origin for changes, bounds body size to 16 KiB, and derives every error and state transition from catalog codes. No request field accepts a URL or filesystem path.
 - **Model route** (`/_dsh-image-text-select/language-models/`): authenticated GET/HEAD for exactly `<catalog-code>.traineddata.gz`. Bundled bytes come from the build asset allow-list; downloaded bytes come only from a currently installed, catalog-version-matching, SHA-256-verified cache file. Relative paths, encoded traversal, backslashes, unknown codes, unknown suffixes, and non-GET/HEAD methods are rejected.
-- **Disk layout:** `$DSH_HOME/cache/dsh-image-text-select/language-packs/state.json` plus `packs/<code>/<sha256>/<code>.traineddata.gz`. Downloads write under `tmp/`, are fsynced, size-checked, hashed, and atomically renamed. State writes use a temporary file + rename. Startup/cancellation cleans stale temporary directories; corrupt JSON is quarantined and reset to safe defaults.
+- **Disk layout:** `$DSH_HOME/cache/dsh-image-text-select/language-packs/state.json` plus `packs/<code>/<sha256>/<code>.traineddata.gz`. Downloads write under `tmp/`, are fsynced, size-checked, hashed, and atomically renamed. State writes use a temporary file + rename. `state.json` stores `installed`, `active`, and `activateAfterDownload`; missing legacy preference values migrate to `true`, only an explicit saved `false` opts out, and one atomic commit persists installation plus any automatic activation. Startup/cancellation cleans stale temporary directories; corrupt JSON is quarantined and reset to safe defaults.
 - **Recovery:** status/read operations verify installed files against the pinned size, SHA-256, model version, and metadata. Missing, truncated, tampered, or stale-version files are removed from installed state and active fallback is applied. A failed download stays visible as an error with Retry but is never treated as installed.
 - **Privacy boundary:** outbound network I/O is a single HTTPS GET to the catalog entry's pinned jsDelivr URL, triggered only by `download`. It carries no image or OCR text. The host cache and IndexedDB store only language model data and normalized local OCR results respectively.
 
@@ -157,10 +166,10 @@ In real DSH Desktop v0.3.0:
 
 ```powershell
 npm install
-npm run build       # lib/client.js (~171 KB), lib/index.js + host modules, manifests, bundled OCR assets
-npm test            # 44 unit/bundle/host/catalog/downloader/OCR-controller checks
-npm run test:e2e    # 30 real-Edge checks: 21 stock-viewer + 9 downloadable-language scenarios
-npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.4.1.tgz
+npm run build       # lib/client.js (~170 KiB), lib/index.js + host modules, manifests, bundled OCR assets
+npm test            # 52 unit/bundle/host/catalog/downloader/OCR-controller/preference checks
+npm run test:e2e    # 35 real-Edge checks: 21 stock-viewer + 14 downloadable-language scenarios
+npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.4.2.tgz
 ```
 
 - Source of truth: `src/`, `scripts/`, `test/`. `lib/`, `dist/`, `assets/runtime/`, `assets/lang/`, `evidence/`, `test-results/` are generated/local outputs.
@@ -168,22 +177,22 @@ npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.4.1.tgz
 - Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
 - The stock E2E uses `test/browser/harness.html`, a replica of the stock `ImageBody` DOM and its zoom/pan/menu facts measured from DSH 0.3.0-rc.4. The language E2E uses the same real Chromium/Tesseract worker, the real host downloader/routes with a deterministic upstream emulator serving the actual pinned German model bytes, a management surface rendered from the captured `settings.section` outside the viewer, and real IndexedDB/Clipboard/download checks. Verification results are recorded in [VERIFY.md](VERIFY.md); raw evidence is retained locally and is not committed or published.
 
-## Local tarball install / upgrade from 0.3.0
+## Local tarball install / upgrade from 0.4.1
 
 The profile's dependency is upgraded from the local tarball:
 
 ```powershell
 dsh plugin --profile desktop remove dsh-image-text-select
-dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.4.1.tgz
+dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.4.2.tgz
 ```
 
 Restart DSH Desktop so the new host half activates. A renderer-only reload cannot replace an already-loaded host module. No core or `app.asar` modification is involved.
 
 - **Disable:** toggle `dsh-image-text-select` off in Plugins (or disable its row) and reload. The enhancer/overlay and language settings section disappear; stock remains unchanged. Installed packs stay in the cache for re-enabling.
 - **Uninstall:** `dsh plugin --profile desktop remove dsh-image-text-select`, then reload.
-- **Rollback:** before upgrading, back up the profile's `package.json`, `cordis.patch.yml`, and `pnpm-lock.yaml` outside the repository. To roll back, restore those files and reload, or install `dsh-image-text-select@0.3.0` with the same plugin command. v0.4.1 has no runtime dependency on 0.3.0.
+- **Rollback:** before upgrading, back up the profile's `package.json`, `cordis.patch.yml`, and `pnpm-lock.yaml` outside the repository. To roll back, restore those files and reload, or install `dsh-image-text-select@0.4.1` with the same plugin command. v0.4.2 has no runtime dependency on 0.4.1. Existing installed and active language state remains compatible; v0.4.1 ignores the extra preference field.
 - **Restart:** host/plugin code changes take effect after the DSH host (Desktop app) restarts. A renderer-only reload updates the browser half but cannot replace an already-loaded host module.
-- **Existing packs:** removing the plugin package or installing an app update does not remove `$DSH_HOME/cache/dsh-image-text-select/language-packs`. A catalog version/hash update marks old pack files not-installed and requires a fresh explicit download.
+- **Existing packs:** removing the plugin package or installing an app update does not remove `$DSH_HOME/cache/dsh-image-text-select/language-packs`. Existing installed-but-inactive packs stay inactive after upgrading to v0.4.2 or enabling automatic activation. A catalog version/hash update marks old pack files not-installed and requires a fresh explicit download.
 
 ## License
 

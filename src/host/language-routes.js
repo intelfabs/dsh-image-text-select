@@ -22,6 +22,7 @@ const STATUS_BY_CODE = {
   NOT_FOUND: 404,
   INVALID_JSON: 400,
   INVALID_REQUEST: 400,
+  INVALID_SETTING: 400,
   INVALID_LANGUAGE_SET: 400,
   BUNDLED_LANGUAGE: 400,
   BODY_TOO_LARGE: 413,
@@ -90,6 +91,7 @@ function sameOrigin(request) {
  *   POST cancel   {code}
  *   POST remove   {code}
  *   POST active   {languages: string[]}
+ *   POST preferences {activateAfterDownload: boolean}
  */
 export function createLanguageApiHandler(manager) {
   return async function languageApiHandler(request, response) {
@@ -120,7 +122,7 @@ export function createLanguageApiHandler(manager) {
         return;
       }
 
-      if (!["download", "cancel", "remove", "active"].includes(action)) {
+      if (!["download", "cancel", "remove", "active", "preferences"].includes(action)) {
         errorResponse(response, 404, "NOT_FOUND", "Unknown language-pack endpoint.");
         return;
       }
@@ -143,6 +145,11 @@ export function createLanguageApiHandler(manager) {
 
       if (action === "active") {
         const status = await manager.setActive(body.languages);
+        jsonResponse(response, 200, status);
+        return;
+      }
+      if (action === "preferences") {
+        const status = await manager.setActivateAfterDownload(body.activateAfterDownload);
         jsonResponse(response, 200, status);
         return;
       }

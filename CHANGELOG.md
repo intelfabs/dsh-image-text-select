@@ -2,6 +2,26 @@
 
 All notable changes to `dsh-image-text-select` are recorded here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-20
+
+### Added
+
+- **Automatic activation after a successful language-pack download**, on by default and opt-out through the new **Settings → OCR Languages** checkbox **Activate language packs after download.** Matching Simplified Chinese copy and a hint are included. Fresh and migrated installations default to enabled; only an explicit persisted `false` disables it.
+- The host status and authenticated management API now expose the persisted `activateAfterDownload` preference (`POST preferences` with a boolean `activateAfterDownload`; invalid non-boolean values are rejected). The settings store publishes it in its snapshot and exposes `setActivateAfterDownload(enabled)`.
+- Unit coverage for fresh/legacy state defaults, explicit opt-out across manager/store restarts, enabled and disabled download commits, canonical ordering with existing active languages preserved, in-flight preference changes honored at commit, failures/cancellation/corrupt data/idempotent installs leaving activation unchanged, API validation, store snapshots and errors, and management UI copy/rendering in English and Chinese.
+- Browser E2E coverage for the checked default, preference-save failure reporting, verified download auto-activation with worker-set transition and OCR rerun for a displayed image, opt-out persistence across renderer reload, disabled download remaining inactive, re-enabling without retroactive activation, and all existing manual offline language behavior.
+
+### Changed
+
+- A verified successful download now commits installation and automatic activation together in one atomic host state write. The persisted host value is read at commit time, so changing the checkbox while a download is in flight controls that completion; toggling never activates or deactivates already installed languages.
+- Already-installed languages are never activated retroactively by upgrading, enabling the preference, or an idempotent repeated Download request. Failed, cancelled, timed-out, checksum-rejected, rejected-content, and partial downloads still never activate anything.
+- The existing language store subscription, dynamic `OcrController` language-set transition, worker reuse/recreation, visible-image OCR rerun, and language/model-isolated result cache are reused unchanged; no app or renderer restart is required after auto-activation.
+- Documentation and package metadata updated for v0.4.2. The v0.4.1 DSH route-admission compatibility declaration (`engines.dsh: ">=0.2.3"`, authenticated routes) remains in place.
+
+### Preserved
+
+- Pinned built-in catalog only; HTTPS-only pinned model downloads; exact size and SHA-256 verification; atomic state and pack writes; progress, cancel, retry, remove, fallback, and at-least-one-active-language rules; no new controls inside the stock image viewer; no automatic downloading, language detection, or new download source.
+
 ## [0.4.1] - 2026-12-20
 
 ### Added

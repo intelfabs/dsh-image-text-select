@@ -35,6 +35,8 @@ export const MANAGEMENT_STYLE = [
   '.dsh-its-lang-btn-danger{color:var(--dsw-alias-label-danger,#b42318)}',
   '.dsh-its-lang-check{width:17px;height:17px;accent-color:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#2f6fed);cursor:pointer;flex:0 0 auto}',
   '.dsh-its-lang-check:disabled{opacity:.5;cursor:default}',
+  '.dsh-its-lang-toggle{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;cursor:pointer}',
+  '.dsh-its-lang-toggle-hint{margin:4px 0 0 25px}',
   '.dsh-its-lang-progress-row{margin-top:10px}',
   '.dsh-its-lang-progress{height:6px;border-radius:999px;overflow:hidden;background:var(--dsw-alias-border-l2,#e3e6eb)}',
   '.dsh-its-lang-progress-fill{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary-new-colorprimary-new-color,#2f6fed);transition:width 120ms linear}',
