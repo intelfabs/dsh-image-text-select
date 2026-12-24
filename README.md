@@ -1,8 +1,8 @@
-# Image Text Select · `dsh-image-text-select` v0.5.0
+# Image Text Select · `dsh-image-text-select` v0.5.1
 
 **The stock DSH image viewer, with automatic selectable OCR, downloadable language packs, and opt-out local offers for missing OCR languages.**
 
-Version `0.5.0` targets **DSH Desktop 0.3.0-rc.4** and declares `engines.dsh: ">=0.2.3"`. It is an external, reversible plugin: no DSH core file or `app.asar` is touched.
+Version `0.5.1` is verified on **DSH Desktop 0.3.0-rc.5** and declares `engines.dsh: ">=0.2.3"`. The v0.5.0 runtime was verified on Desktop 0.3.0-rc.4; both `0.3.0-rc.4` and `0.3.0-rc.5` are listed as compatible in the package metadata. It is an external, reversible plugin: no DSH core file or `app.asar` is touched.
 
 All three host HTTP routes already register with `auth: "required"`. DSH 0.2.3 and newer enforce that host-level route admission; older hosts are rejected during compatibility checks because they ignored this field. The immutable asset allow-list now includes the pinned OSD model and the Legacy Tesseract core variants required by `worker.detect()`.
 
@@ -22,7 +22,13 @@ Open dshmarket in DSH, search for `dsh-image-text-select` (or `intelfabs/dsh-ima
 dsh plugin --profile desktop add dsh-image-text-select
 ```
 
-Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then restart DSH so the host half activates. pnpm may hold a newly published npm version for up to 24 hours. To try a release that is still inside that window, name its version explicitly: `dsh plugin --profile desktop add dsh-image-text-select@0.5.0`.
+Use `--profile web` instead of `--profile desktop` for a `dsh web` profile, then restart DSH so the host half activates. pnpm may hold a newly published npm version for up to 24 hours. To try a release that is still inside that window, name its version explicitly: `dsh plugin --profile desktop add dsh-image-text-select@0.5.1`.
+
+## What v0.5.1 changes
+
+- **DSH 0.3.0-rc.5 compatibility refresh.** `package.json` now lists `0.3.0-rc.5` as `compatible` alongside `0.3.0-rc.4`.
+- **Runtime code is identical to v0.5.0.** No OCR, overlay, selection/copy, settings, downloader, or UI behavior changed. Existing installed packs and active/declined language state are untouched by the upgrade.
+- **Re-verified on the real rc.5 Desktop app:** Settings → OCR Languages, automatic English OCR, native drag-selection and Ctrl+C, the shared Japanese offer Toast, verified download, atomic activation, and immediate Japanese re-OCR all passed. See [VERIFY.md](VERIFY.md).
 
 ## What v0.5.0 adds
 
@@ -193,7 +199,7 @@ npm install
 npm run build       # lib/client.js (~206 KiB), lib/index.js + host modules, manifests, bundled OCR/OSD assets
 npm test            # 69 unit/bundle/host/catalog/downloader/OCR-controller/offer checks
 npm run test:e2e    # 58 real-Edge checks: 21 stock-viewer + 14 downloadable-language + 23 missing-language offer checks
-npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.5.0.tgz
+npm run pack:local  # build + unit tests + dist/dsh-image-text-select-0.5.1.tgz
 ```
 
 - Source of truth: `src/`, `scripts/`, `test/`. `lib/`, `dist/`, `assets/runtime/`, `assets/lang/`, `evidence/`, `test-results/` are generated/local outputs.
@@ -207,16 +213,16 @@ The profile's dependency is upgraded from the local tarball:
 
 ```powershell
 dsh plugin --profile desktop remove dsh-image-text-select
-dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.5.0.tgz
+dsh plugin --profile desktop add .\dist\dsh-image-text-select-0.5.1.tgz
 ```
 
 Restart DSH Desktop so the new host half activates. A renderer-only reload cannot replace an already-loaded host module. No core or `app.asar` modification is involved.
 
 - **Disable:** toggle `dsh-image-text-select` off in Plugins (or disable its row) and reload. The enhancer/overlay and language settings section disappear; stock remains unchanged. Installed packs stay in the cache for re-enabling.
 - **Uninstall:** `dsh plugin --profile desktop remove dsh-image-text-select`, then reload.
-- **Rollback:** before upgrading, back up the profile's `package.json`, `cordis.patch.yml`, and `pnpm-lock.yaml` outside the repository. To roll back, restore those files and reload, or install `dsh-image-text-select@0.4.2` with the same plugin command. v0.5.0 has no runtime dependency on 0.4.2. Existing installed, active, and declined-language state remain compatible; v0.4.2 ignores the extra preference/decline fields, and a v0.4.2 state upgraded by v0.5.0 migrates missing fields to Ask/default-off/[].
+- **Rollback:** before upgrading, back up the profile's `package.json`, `cordis.patch.yml`, and `pnpm-lock.yaml` outside the repository. To roll back, restore those files and reload, or install `dsh-image-text-select@0.4.2` with the same plugin command. v0.5.1 carries the v0.5.0 runtime and has no runtime dependency on 0.4.2. Existing installed, active, and declined-language state remain compatible; v0.4.2 ignores the extra preference/decline fields, and a v0.4.2 state upgraded by v0.5.x migrates missing fields to Ask/default-off/[].
 - **Restart:** host/plugin code changes take effect after the DSH host (Desktop app) restarts. A renderer-only reload updates the browser half but cannot replace an already-loaded host module.
-- **Existing packs:** removing the plugin package or installing an app update does not remove `$DSH_HOME/cache/dsh-image-text-select/language-packs`. Existing installed-but-inactive packs stay inactive after upgrading to v0.5.0 or enabling offers/automatic activation; installed/active choices are not migrated or deactivated. A catalog version/hash update marks old pack files not-installed and requires a fresh explicit download.
+- **Existing packs:** removing the plugin package or installing an app update does not remove `$DSH_HOME/cache/dsh-image-text-select/language-packs`. Existing installed-but-inactive packs stay inactive after upgrading to v0.5.x or enabling offers/automatic activation; installed/active choices are not migrated or deactivated. A catalog version/hash update marks old pack files not-installed and requires a fresh explicit download.
 
 ## License
 

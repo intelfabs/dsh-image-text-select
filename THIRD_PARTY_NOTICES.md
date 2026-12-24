@@ -2,7 +2,7 @@
 
 `dsh-image-text-select` is a local, MIT-licensed plugin. It is not an official DeepSeek product. The package redistributes the following open-source components or adaptations; their licenses remain with their respective authors.
 
-Version `0.5.0` keeps the v0.3.0 stock-first architecture and v0.4.0 downloadable Tesseract language models, adding local missing-language detection/offers and the pinned OSD/legacy-core assets they require. The plugin enhances DSH's stock viewer from outside and does not import, copy, or redistribute the reference plugin's viewer code. The new `osd` asset is bundled locally; downloadable language models remain unbundled.
+Version `0.5.1` carries the v0.5.0 runtime unchanged: it keeps the v0.3.0 stock-first architecture and v0.4.0 downloadable Tesseract language models, adding local missing-language detection/offers and the pinned OSD/legacy-core assets they require. The plugin enhances DSH's stock viewer from outside and does not import, copy, or redistribute the reference plugin's viewer code. The `osd` asset is bundled locally; downloadable language models remain unbundled.
 
 ## Historical reference (not bundled code)
 

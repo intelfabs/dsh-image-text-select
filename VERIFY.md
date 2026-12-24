@@ -1,4 +1,33 @@
-# Verification · v0.5.0 missing-language detection and opt-out offers
+# Verification
+
+## v0.5.1 — DSH Desktop 0.3.0-rc.5 compatibility re-verification (latest)
+
+Verified on **2026-12-24** against the installed **DeepSeek Harness Desktop 0.3.0-rc.5**. Settings reported `Current version: 0.3.0-rc.5`; the isolated Desktop renderer identified itself as `@deepseek-ai/dsh-desktop/0.3.0-rc.5`, Chrome 152.0.7977.169, Electron 44.11.5. No DSH core file, `app.asar`, or active profile was modified. Runtime code is unchanged from v0.5.0; v0.5.1 updates compatibility metadata, version strings, and documentation.
+
+### Automated baseline
+
+- `npm test` — **69 passed**.
+- `npm run test:e2e` — **58 passed**: 21 stock-viewer checks, 14 downloadable-language checks, and 23 missing-language offer checks, all against real Edge, Tesseract workers, and the plugin's built host responders.
+- `npm run pack:local` — rebuilt and packed the final **v0.5.1** tarball; package contents and checksum are recorded in local `dist/` evidence.
+
+### Actual rc.5 Desktop acceptance
+
+The packed v0.5.0 artifact (same runtime as v0.5.1) was installed into an isolated profile at `test-results/rc5-desktop-v0.5.0/` with its own `DSH_HOME`, Electron user-data directory, and disposable workspace. The real **DeepSeek Harness.exe** was started in app mode and observed through its renderer DevTools session; this was not the browser harness.
+
+1. **Plugin load and Settings:** the Plugins page listed `dsh-image-text-select`; its OCR diagnostics global existed on the real app page. **Settings → OCR Languages** rendered the complete management section outside the stock viewer. The five checkboxes were: English active (`checked`), Chinese active (`checked`), offer missing packs (`checked`), automatic download (`unchecked`), and activate after download (`checked`) — the documented defaults.
+2. **Bundled OCR, native selection, and copy:** opened `en_paragraph.png` in the real stock right-sidebar **Files** tab. Automatic OCR produced 33 tokens with the exact fixture transcript, `recognitionsSucceeded: 1`, `errors: 0`, and no offer/detection work. The transparent overlay's measured rectangle exactly matched the stock image rectangle (`x 716`, `y 389.0357`, `width 551.4286`, `height 159.0625` CSS px), and the stock viewer still had exactly three zoom buttons. A real mouse drag over the first four tokens produced `Offline OCR turns pixels`; Ctrl+C placed the same text on the clipboard.
+3. **Shared missing-language Toast:** opened `japanese_paragraph.png`. `detectionsStarted: 1`, `detectionsSucceeded: 1`, `offersShown: 1`; DSH rendered one body-portaled `role="alert"` Toast **not inside the stock image viewer**, with `Download & activate`, `Not now`, and `Don't ask again for Japanese`. The viewer retained three stock zoom controls, and host status still had only bundled `eng` + `chi_sim` with no pack installed before the click. This exercised the real shared `@deepseek-ai/dsh-client-ui-primitives/client` Toast and `shell.overlay` slot in rc.5.
+4. **Verified download, activation, and live re-OCR:** clicked **Download & activate** in the real Toast. The pack downloaded from the pinned HTTPS source; host state recorded `jpn` installed at **2,030,256 bytes**, SHA-256 `2b63ebfbf1484de4a08ce53b29ef98a1c17658a93cbd38acb665d7d316d0be88`, with `active: ["eng","chi_sim","jpn"]` and all preferences preserved. In the same renderer, the plugin reported `offersAccepted: 1`, `languageChanges: 1`, `controllersCreated: 1`, `recognitionsSucceeded: 3`, and `errors: 0`. The already-open fixture was re-recognized without reopening: 101 Japanese tokens appeared (`日本語のテキストをローカルで認識します。…`), the Toast was gone, and the stock viewer still had three zoom controls.
+5. **Final v0.5.1 package upgrade and restart:** upgraded the same isolated profile to `dist/dsh-image-text-select-0.5.1.tgz` and relaunched the real rc.5 Desktop app. Installed package metadata reported `0.5.1` with both `0.3.0-rc.4` and `0.3.0-rc.5` mapped to `compatible`. The existing Japanese pack and preferences survived unchanged; the stock Japanese image was restored and v0.5.1 mounted its 101-token selectable overlay from cache with `activeLanguages: ["eng","chi_sim","jpn"]`, `overlaysMounted: 1`, `errors: 0`, no offer, and three stock zoom controls.
+
+Local evidence: `test-results/rc5-desktop-v0.5.0/desktop-english-summary.json`, `desktop-offer-summary.json`, `desktop-v051-after-upgrade-summary.json`, `dsh-home/cache/dsh-image-text-select/language-packs/state.json`, and the verified cached model file. Raw screenshots, profiles, models, and test logs remain local and are not committed or published.
+
+### Scope of this re-verification
+
+- The real-app journey above covered plugin loading, Settings, bundled English + Chinese OCR, geometry, native selection/copy, local OSD, shared Toast actions, real network download, atomic activation, and immediate Japanese re-OCR. Korean/Russian, failure/cancel, silent auto mode, reload/offline persistence, and Simplified Chinese copy remain covered by the 58-check automated matrix rather than being re-exercised individually in the rc.5 window.
+- Test-environment note: Playwright **headless** Edge 159 against the real rc.5 Web server stalled partway through large `resource` responses during exploratory probing. Normal **headed** Edge 159 fetched the full 2.95 MB model intact, and actual Desktop rc.5 completed OCR, OSD, model loading, and download/activation. The committed 58-check E2E therefore remains the browser regression suite; the real Desktop run is the rc.5 acceptance gate.
+
+## Historical record: v0.5.0 missing-language detection and opt-out offers (2026-12-20)
 
 Verified on **2026-12-20** against **DSH Desktop 0.3.0-rc.4 / DSH Web 0.3.0-rc.4**. No DSH core file or `app.asar` was modified. Raw screenshots, logs, downloaded test models, and measurement JSON remain local verification artifacts; they are not committed and are not part of the npm package.
 

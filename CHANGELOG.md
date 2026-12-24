@@ -2,6 +2,23 @@
 
 All notable changes to `dsh-image-text-select` are recorded here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-24
+
+### Added
+
+- Declared **DSH 0.3.0-rc.5** as `compatible` in `dsh.compatibility.dshReleases`, alongside the previously verified `0.3.0-rc.4`. `engines.dsh: ">=0.2.3"` and all authenticated host routes are unchanged.
+- Real-app rc.5 verification coverage for Settings → OCR Languages, bundled English OCR, native drag-selection and Ctrl+C clipboard copy, the shared Japanese missing-language Toast, verified HTTPS model download, atomic activation, and immediate Japanese re-OCR. The downloaded `jpn` model was 2,030,256 bytes with SHA-256 `2b63ebfb…d0be88`.
+
+### Changed
+
+- Compatibility-only release metadata and documentation. Runtime OCR, overlay, selection/copy, settings, downloader, routes, cache keys, and offer behavior are identical to v0.5.0.
+- Existing installed language packs and active/declined state remain untouched by the package upgrade.
+
+### Verification
+
+- Existing automated suites pass unchanged: 69 unit/bundle/host checks and 58 real-Edge browser checks.
+- Actual **DeepSeek Harness Desktop 0.3.0-rc.5** (Electron/Chrome 152, isolated profile and workspace) loaded the packed plugin, showed the expected OCR settings defaults, recognized the English fixture into 33 selectable tokens, copied `Offline OCR turns pixels` via native selection, offered Japanese through DSH's shared Toast, and after **Download & activate** re-recognized the visible fixture into 101 Japanese tokens with zero OCR errors. Details are in [VERIFY.md](VERIFY.md).
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
